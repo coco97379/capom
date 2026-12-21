@@ -406,10 +406,11 @@ function primes(mv, p = P) {
   // Arrivée dans la nouvelle affectation
   if (N.kind === 'DOM') {
     push('Indemnité de départ outre-mer (DEPOM)', mv.dep, p.depomEP * (1 + fam(p.depomConj, p.depomEnf) / 100), 'anc', `${p.depomEP} € + majorations familiales`);
-    const coef = N.insdom + fam(p.insdomConj, p.insdomEnf), fr = base / 30 * coef / 3;
+    // INSDOM : émoluments du début de séjour (décret 50-1258, art. 7) -> NBI de la nouvelle affectation
+    const baseN = mv.sb + (mv.nbiNouv ?? mv.nbi ?? 0), coef = N.insdom + fam(p.insdomConj, p.insdomEnf), fr = baseN / 30 * coef / 3;
     ['avant le départ', '6 mois après l\'arrivée', '1 an après l\'arrivée'].forEach((q, i) =>
       push(`Indemnité d'installation DOM (INSDOM), fraction ${i + 1}`, i ? addM(mv.nouvArr, 6 * i) : mv.dep, fr, i ? 'nouv' : 'anc',
-        `(${r2(base)} / 30 × ${coef}) / 3, ${q}`));
+        `(${r2(baseN)} / 30 × ${coef}) / 3, ${q}`));
   }
   if (N.kind === 'COM' && N.n) {
     const dr = Math.min(Math.round(mv.sejourMois * 30), p.eloiMaxJours);
@@ -673,6 +674,8 @@ const NBIOPTS = v => NBIPTS.map(n => `<option value="${n}"${+v === n ? ' selecte
 const versPts = e => { if (!+e) return 0; const n = e / (P.nbiPointAnnuel / 12); return NBIPTS.reduce((a, b) => Math.abs(b - n) < Math.abs(a - n) ? b : a); };
 function syncNbi() { // le montant en euros suit toujours les points choisis
   for (const o of [S.prof, S.prof.p2, S.mv]) if (o) { if (o.nbiPts === undefined) o.nbiPts = versPts(+o.nbi || 0); o.nbi = nbiEur(o.nbiPts); }
+  if (S.mv.nbiPtsNouv === undefined) S.mv.nbiPtsNouv = S.mv.nbiPts;
+  S.mv.nbiNouv = nbiEur(S.mv.nbiPtsNouv);
 }
 
 // ---------- Solde ----------
@@ -778,16 +781,18 @@ let lastPrimes = [];
 function drawMv() {
   fields($('fMvA'), S.mv, [
     ['anc', 'Territoire', 'sel', v => terrOpts(ALL, v)], ['ancArr', 'Date d\'arrivée', 'date'],
-    ['dep', 'Date de départ', 'date'], ['rangDom', 'Si DOM : rang du séjour (1 ou 2)', 'number'],
+    ['dep', 'Date de départ', 'date'], ['nbiPts', 'NBI dans cette affectation (points) · rub. 1057', 'sel', NBIOPTS],
+    ['rangDom', 'Si DOM : rang du séjour (1 ou 2)', 'number'],
     ['ancSejourMois', 'Si COM : séjour réglementaire (mois)', 'number'], ['ancAvance', 'Si COM : 2e fraction ELOI déjà avancée', 'chk'],
   ], calcPrimes);
   fields($('fMvB'), S.mv, [
     ['nouv', 'Territoire', 'sel', v => terrOpts(ALL, v)], ['nouvArr', 'Date d\'arrivée', 'date'],
+    ['nbiPtsNouv', 'NBI prévue à l\'arrivée (points)', 'sel', NBIOPTS],
     ['sejourMois', 'Séjour réglementaire (mois, 36 en NC)', 'number'], ['prolongJours', 'Prolongation au-delà (jours, 0 si aucune)', 'number'],
     ['avanceEloi', 'Si COM : avance de la 2e fraction ELOI à mi-séjour', 'chk'],
   ], calcPrimes);
   fields($('fMvC'), S.mv, [
-    ['sb', 'Solde de base (€) · rub. 1010', 'number'], ['nbiPts', 'NBI (points) · rub. 1057, colonne Base', 'sel', NBIOPTS],
+    ['sb', 'Solde de base (€) · rub. 1010', 'number'],
     ['conj', 'Marié ou pacsé', 'chk'], ['enf', 'Enfants à charge', 'number'],
   ], calcPrimes);
 }
