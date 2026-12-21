@@ -76,8 +76,8 @@ details{margin-top:14px}summary{cursor:pointer;font-weight:600;min-height:44px;d
 @media(max-width:600px){.panel{padding:14px}.edit td input,.edit td select{width:100%!important;min-width:0!important}.edit.stack tr{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px 8px;border-bottom:1px solid var(--line);padding-block:12px}
 .edit.stack td{padding:0!important;display:block}.edit.stack td::before{float:none;display:block;width:auto;margin:0 0 2px;font-size:12px}
 .edit.stack td:first-child{grid-column:1/-1}.edit.stack td:first-child::before{display:none}
-#tLignes td:nth-child(2),#tLignes td:nth-child(3){grid-column:span 2}
-small.rub{display:block;font-size:12px;color:var(--mute);margin-top:2px}#tLignes td:last-child{grid-column:1/-1;text-align:right}#tLignes td:last-child button,#tPrimes td:last-child button{min-height:32px}
+tbody.lg td:nth-child(2),tbody.lg td:nth-child(3){grid-column:span 2}
+small.rub{display:block;font-size:12px;color:var(--mute);margin-top:2px}tbody.lg td:last-child{grid-column:1/-1;text-align:right}tbody.lg td:last-child button,#tPrimes td:last-child button{min-height:32px}
 #tPrimes td:nth-child(2),#tPrimes td:nth-child(3),#tPrimes td:nth-child(4),#tPrimes td:nth-child(5){grid-column:span 2}#tPrimes td:nth-child(6){grid-column:span 3}#tPrimes td:last-child{align-self:end;text-align:right}.stack td{padding-inline-start:7em}.stack td::before{width:6.5em;margin-inline-start:-7em}table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--mute)}.stack td:empty{display:none}.bar{grid-template-columns:minmax(0,9em) minmax(0,1fr) 5.5em}}
 @media(prefers-reduced-motion:no-preference){.bar i{transition:width .2s}}
 
@@ -130,12 +130,16 @@ small.rub{display:block;font-size:12px;color:var(--mute);margin-top:2px}#tLignes
 <h3 style="margin-top:0">Salaire après le changement (période 2)</h3>
 <div class="fields" id="fP2"></div>
 <div class="kpis" id="p2Kpis"></div>
-<p class="note">Mêmes indemnités que la période 1 (celles marquées « Hors COM » tombent en collectivité d'outre-mer). En COM, les COSP et IRCV saisis plus haut sont repris.</p>
+<p class="note">Indemnités : voir « Indemnités salaire 2 » plus bas (recopiées du salaire 1, modifiables ; celles marquées « Hors COM » tombent en collectivité d'outre-mer). En COM, les COSP et IRCV saisis plus haut sont repris.</p>
 </div>
-<details id="dLignes"><summary><h3 style="margin:0">Indemnités mensuelles (hors solde de base, NBI, MAJDOM et indexation, ajoutées automatiquement)</h3></summary>
-<div class="scroll"><table class="edit stack"><thead><tr><th>Libellé</th><th>Type</th><th class="n">Valeur</th><th>Impos.</th><th>Pension</th><th>Hors COM</th><th>Sans CSG</th><th></th></tr></thead><tbody id="tLignes"></tbody></table></div>
+<details id="dLignes"><summary><h3 style="margin:0">Indemnités salaire 1 <small style="font-weight:400;color:var(--mute)">(hors solde de base, NBI, MAJDOM et indexation, ajoutées automatiquement)</small></h3></summary>
+<div class="scroll"><table class="edit stack"><thead><tr><th>Libellé</th><th>Type</th><th class="n">Valeur</th><th>Impos.</th><th>Pension</th><th>Hors COM</th><th>Sans CSG</th><th></th></tr></thead><tbody id="tLignes" class="lg"></tbody></table></div>
 <div class="row"><button class="b g" id="addLigne">Ajouter une ligne</button><button class="b g" id="resetProf">Revenir au bulletin de novembre 2026</button></div>
 <p class="note">« % SB » : pourcentage de la solde de base (ISSP 28,5 %, 3PM 5 %). « Hors COM » : non versée en Nouvelle-Calédonie, Polynésie, Wallis, SPM, Mayotte. « Sans CSG » : exclue de l'assiette CSG (IERR).</p>
+</details>
+<details id="dLignes2" hidden><summary><h3 style="margin:0">Indemnités salaire 2 <small style="font-weight:400;color:var(--mute)">(après le changement : recopiées du salaire 1, à modifier si besoin)</small></h3></summary>
+<div class="scroll"><table class="edit stack"><thead><tr><th>Libellé</th><th>Type</th><th class="n">Valeur</th><th>Impos.</th><th>Pension</th><th>Hors COM</th><th>Sans CSG</th><th></th></tr></thead><tbody id="tLignes2" class="lg"></tbody></table></div>
+<div class="row"><button class="b g" id="addLigne2">Ajouter une ligne</button><button class="b g" id="copyL2">Recopier les indemnités du salaire 1</button></div>
 </details>
 </div>
 <div class="read">
@@ -695,23 +699,28 @@ function marque() {
 }
 // Lignes toujours déduites (abattement indemnitaire, rub. 1280) : saisies en positif ou en négatif, elles comptent en moins.
 const estDed = l => l.ded || l.rub === '1280' || /abattement/i.test(l.lib || '');
-function drawLignes() {
-  $('tLignes').innerHTML = S.prof.lignes.map((l, i) => `<tr>
+const L1 = () => S.prof.lignes, L2 = () => (S.prof.p2 ||= {}).lignes ||= JSON.parse(JSON.stringify(S.prof.lignes));
+function drawL(tb, arr) {
+  $(tb).innerHTML = arr.map((l, i) => `<tr>
 <td><input data-i="${i}" data-k="lib" value="${esc(l.lib)}" aria-label="Libellé" style="min-width:13em">${l.rub ? `<small class="rub">Rubrique ${esc(l.rub)} du bulletin${estDed(l) ? ' · toujours déduit' : ''}</small>` : ''}</td>
 <td><select data-i="${i}" data-k="mode" aria-label="Type" style="min-width:5.5em"><option value="fixe"${l.mode === 'fixe' ? ' selected' : ''}>€</option><option value="pct"${l.mode === 'pct' ? ' selected' : ''}>% SB</option></select></td>
 <td><input data-i="${i}" data-k="val" type="number" step="any" inputmode="decimal" value="${esc(l.val)}" style="width:6.5em" aria-label="Valeur"></td>
 ${['imp', 'pension', 'horsCom', 'sansCsg'].map(k => `<td><input type="checkbox" data-i="${i}" data-k="${k}"${l[k] ? ' checked' : ''} aria-label="${k}"></td>`).join('')}
 <td><button class="x" data-del="${i}" aria-label="Supprimer">×</button></td></tr>`).join('');
 }
-$('tLignes').addEventListener('input', e => {
-  const t = e.target, i = t.dataset.i; if (i == null) return;
-  const l = S.prof.lignes[i], k = t.dataset.k;
-  l[k] = t.type === 'checkbox' ? t.checked : k === 'val' ? +t.value : t.value;
-  if (estDed(l) && l.val > 0) { l.val = -l.val; if (k === 'val') t.addEventListener('blur', () => { t.value = l.val; }, { once: true }); else drawLignes(); }
-  calcSolde();
-});
-$('tLignes').addEventListener('click', e => { const i = e.target.dataset.del; if (i != null) { S.prof.lignes.splice(i, 1); drawLignes(); calcSolde(); } });
-$('addLigne').onclick = () => { S.prof.lignes.push({ lib: 'Nouvelle indemnité', mode: 'fixe', val: 0, imp: true }); drawLignes(); calcSolde(); };
+function drawLignes() { drawL('tLignes', L1()); if (S.prof.chg) drawL('tLignes2', L2()); }
+for (const [tb, get, add] of [['tLignes', L1, 'addLigne'], ['tLignes2', L2, 'addLigne2']]) {
+  $(tb).addEventListener('input', e => {
+    const t = e.target, i = t.dataset.i; if (i == null) return;
+    const l = get()[i], k = t.dataset.k;
+    l[k] = t.type === 'checkbox' ? t.checked : k === 'val' ? +t.value : t.value;
+    if (estDed(l) && l.val > 0) { l.val = -l.val; if (k === 'val') t.addEventListener('blur', () => { t.value = l.val; }, { once: true }); else drawL(tb, get()); }
+    calcSolde();
+  });
+  $(tb).addEventListener('click', e => { const i = e.target.dataset.del; if (i != null) { get().splice(i, 1); drawL(tb, get()); calcSolde(); } });
+  $(add).onclick = () => { get().push({ lib: 'Nouvelle indemnité', mode: 'fixe', val: 0, imp: true }); drawL(tb, get()); calcSolde(); };
+}
+$('copyL2').onclick = () => { S.prof.p2.lignes = JSON.parse(JSON.stringify(S.prof.lignes)); drawL('tLignes2', L2()); calcSolde(); };
 $('resetProf').onclick = () => { S.prof = def().prof; drawProf(); drawLignes(); calcSolde(); };
 
 function calcSolde() {
@@ -733,15 +742,16 @@ function calcSolde() {
   save();
 }
 const LOGOPTS = v => [['aucun', 'Aucune'], ['taux', '10 % (logement meublé État)'], ['fixe', 'Montant fixe']].map(([a, b]) => `<option value="${a}"${a === v ? ' selected' : ''}>${b}</option>`).join('');
-const prof2 = () => { const q = S.prof.p2 || {}; return { ...S.prof, terr: q.terr || S.prof.terr, sb: +q.sb || 0, nbi: +q.nbi || 0, logement: q.logement || 'aucun', logFixe: +q.logFixe || 0 }; };
+const prof2 = () => { const q = S.prof.p2 || {}; return { ...S.prof, lignes: q.lignes || S.prof.lignes, terr: q.terr || S.prof.terr, sb: +q.sb || 0, nbi: +q.nbi || 0, logement: q.logement || 'aucun', logFixe: +q.logFixe || 0 }; };
 function drawP2() {
-  const on = !!S.prof.chg; $('chgSal').checked = on; $('pP2').hidden = !on; if (!on) return;
+  const on = !!S.prof.chg; $('chgSal').checked = on; $('pP2').hidden = !on; $('dLignes2').hidden = !on; if (!on) return;
   S.prof.p2 ||= { terr: S.prof.terr, date: S.f.changement || '', sb: S.prof.sb, nbi: S.prof.nbi, nbiPts: S.prof.nbiPts, logement: S.prof.logement, logFixe: S.prof.logFixe };
   fields($('fP2'), S.prof.p2, [
     ['date', 'Date du changement', 'date'], ['terr', 'Territoire après le changement', 'sel', v => terrOpts(ALL, v)],
     ['sb', 'Nouvelle solde de base (€/mois) · rub. 1010', 'number'], ['nbiPts', 'Nouvelle NBI (points) · rub. 1057', 'sel', NBIOPTS],
     ['logement', 'Retenue logement', 'sel', LOGOPTS], ['logFixe', 'Montant logement fixe (€)', 'number'],
   ], calcP2);
+  L2(); drawL('tLignes2', L2());
   calcP2();
 }
 function calcP2() {
@@ -751,7 +761,7 @@ function calcP2() {
   $('p2Kpis').innerHTML = [['Net versé', s.net], ['Net avant impôt', s.avantPas], ['Net imposable', s.imposable]].map(([a, b]) => `<div>${a}<b>${eur(b, 2)}</b></div>`).join('');
   save();
 }
-$('chgSal').addEventListener('change', e => { S.prof.chg = e.target.checked; drawP2(); save(); });
+$('chgSal').addEventListener('change', e => { S.prof.chg = e.target.checked; drawP2(); if (S.prof.chg) $('dLignes2').open = true; save(); });
 const toImp = w => () => {
   const s = w === 'B' && S.prof.chg ? solde(prof2()) : solde(S.prof);
   if (w === 'B' && S.prof.chg && S.prof.p2.date) S.f.changement = S.prof.p2.date;
