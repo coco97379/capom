@@ -161,6 +161,7 @@ small.rub{display:block;font-size:12px;color:var(--mute);margin-top:2px}tbody.lg
 <div class="grid">
 <div class="panel">
 <div class="alert"><b>À compléter ou confirmer à la main</b>Date d'arrivée dans l'affectation quittée : vérifie-la, elle fixe la COMPINSDOM. Date de versement et paie (ancienne ou nouvelle affectation) de la COMPINSDOM et de la 1re fraction de l'ELOI : à demander au SIASG, elles changent le pays qui impose la prime. Modifiables dans l'onglet Impôt.</div>
+<div id="pErr"></div>
 <div class="blk a1"><h3><span class="nb">1</span> Affectation actuelle <small>celle que tu quittes</small></h3>
 <div class="fields" id="fMvA"></div></div>
 <div class="blk a2"><h3><span class="nb">2</span> Affectation future <small>celle où tu es muté</small></h3>
@@ -616,7 +617,7 @@ const LIGNES0 = [
 const def = () => ({
   tab: 'solde',
   prof: { sb: 2087.26, nbi: 98.46, nbiPts: 20, terr: 'guyane', lignes: JSON.parse(JSON.stringify(LIGNES0)), cosp: 0, ircv: 0, sufa: 0, logement: 'fixe', logFixe: 24.24, pas: 5.9, autres: 11 },
-  mv: { sb: 2087.26, nbi: 98.46, nbiPts: 20, conj: 0, enf: 0, anc: 'guyane', ancArr: '2023-08-15', dep: '2027-09-15', nouv: 'ncgn', nouvArr: '2027-09-16', sejourMois: 36, rangDom: 1, prolongJours: 0, avanceEloi: false, ancSejourMois: 36, ancAvance: false },
+  mv: { sb: 2087.26, nbi: 98.46, nbiPts: 20, conj: 0, enf: 0, anc: 'guyane', ancArr: '2023-08-15', dep: '2027-09-16', nouv: 'ncgn', nouvArr: '2027-09-16', sejourMois: 36, rangDom: 1, prolongJours: 0, avanceEloi: false, ancSejourMois: 36, ancAvance: false },
   f: { annee: 2027, terrA: 'guyane', terrB: 'ncgn', changement: '2027-09-16', salA: 3304.29, salB: 4424.6, partsFR: 1, partsNC: 1, chargesNC: 0, reducNC: 0, chargesFR: 0, reducFR: 0, primes: [], fin: '2030-09-16', terrC: 'metro', salC: 0 },
   p: null,
 });
@@ -790,8 +791,26 @@ function drawMv() {
     ['conj', 'Marié ou pacsé', 'chk'], ['enf', 'Enfants à charge', 'number'],
   ], calcPrimes);
 }
+function verifDates() { // contrôle de cohérence des dates de mutation
+  const m = S.mv, err = [], ids = [], fr = s => s.split('-').reverse().join('/');
+  const ok = s => /^\d{4}-\d{2}-\d{2}$/.test(s || '');
+  const oa = T[m.anc] && T[m.anc].kind !== 'METRO' && m.anc !== 'metro', on = m.nouv && m.nouv !== 'metro';
+  if (oa && !ok(m.ancArr)) { err.push('la date d\'arrivée dans l\'affectation actuelle est vide'); ids.push('fMvA_ancArr'); }
+  if (!ok(m.dep)) { err.push('la date de départ est vide'); ids.push('fMvA_dep'); }
+  if (on && !ok(m.nouvArr)) { err.push('la date d\'arrivée dans l\'affectation future est vide'); ids.push('fMvB_nouvArr'); }
+  if (ok(m.ancArr) && ok(m.dep) && m.dep < m.ancArr) { err.push(`le départ (${fr(m.dep)}) est avant l'arrivée dans l'affectation actuelle (${fr(m.ancArr)})`); ids.push('fMvA_dep', 'fMvA_ancArr'); }
+  if (ok(m.dep) && ok(m.nouvArr) && m.nouvArr < m.dep) { err.push(`l'arrivée dans l'affectation future (${fr(m.nouvArr)}) est avant le départ (${fr(m.dep)})`); ids.push('fMvB_nouvArr', 'fMvA_dep'); }
+  const warn = [];
+  if (ok(m.dep) && ok(m.nouvArr) && jours(m.dep, m.nouvArr) > 60) warn.push(`${jours(m.dep, m.nouvArr)} jours entre le départ et l'arrivée : vérifie les dates (un départ et une arrivée le même jour sont normaux).`);
+  if (+m.sejourMois > 48) warn.push('séjour réglementaire de plus de 48 mois : l\'ELOI est limité à 4 ans, saisis plutôt une prolongation en jours.');
+  document.querySelectorAll('#primes .manq').forEach(e => e.classList.remove('manq'));
+  ids.forEach(id => { const e = $(id); if (e) e.classList.add('manq'); });
+  $('pErr').innerHTML = (err.length ? `<div class="alert"><b>Dates de mutation incohérentes</b>${err.map(x => x[0].toUpperCase() + x.slice(1)).join('. ')}. Les primes ci-contre sont fausses tant que ce n'est pas corrigé.</div>` : '')
+    + (warn.length ? `<div class="alert" style="background:#b8860b"><b>À vérifier</b>${warn.join(' ')}</div>` : '');
+}
 function calcPrimes() {
   syncNbi();
+  verifDates();
   let pr = [];
   try { pr = primes(S.mv); } catch (e) { pr = []; }
   if (T[S.mv.nouv] && T[S.mv.nouv].kind === 'COM' && S.mv.nouvArr && S.f.terrB === S.mv.nouv) { // fin du séjour = séjour réglementaire + prolongation
