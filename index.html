@@ -604,6 +604,7 @@ const boot = d => {
   if (S.p) Object.assign(P, revive(S.p));
   if (S.f.fin === undefined) Object.assign(S.f, { fin: '2030-09-16', terrC: 'metro', salC: 0 });
   if (S.mv.ancSejourMois === undefined) S.mv.ancSejourMois = 36;
+  if (!S.f.ded) { S.f.ded = {}; const v = dedCour(); if (Object.values(v).some(x => +x)) S.f.ded[S.f.annee] = v; }
   start();
 };
 const save = () => { try { localStorage.setItem('calcSoldeImpot', JSON.stringify(S)); } catch (e) {} };
@@ -770,11 +771,22 @@ function drawImp() {
     ['changement', 'Date de changement', 'date'],
     ['terrB', 'Territoire période 2', 'sel', v => terrOpts(FISC, v, 'Aucun changement')], ['salB', 'Net imposable mensuel période 2 (€)', 'number'],
     ['fin', 'Fin du séjour en période 2', 'date'], ['terrC', 'Territoire après le séjour', 'sel', v => terrOpts(FISC, v)], ['salC', 'Net imposable mensuel après le séjour (€)', 'number'],
-    ['partsNC', 'Parts NC', 'number'], ['chargesNC', 'Charges déductibles NC (€)', 'number'], ['reducNC', 'Réductions d\'impôt NC (€)', 'number'],
-    ['partsFR', 'Parts France', 'number'], ['chargesFR', 'Charges déductibles France (€)', 'number'], ['reducFR', 'Réductions d\'impôt France (€)', 'number'],
-  ], calcImp);
+    ['partsNC', 'Parts NC', 'number'], ['chargesNC', `Charges déductibles NC ${S.f.annee} (€)`, 'number'], ['reducNC', `Réductions d'impôt NC ${S.f.annee} (€)`, 'number'],
+    ['partsFR', 'Parts France', 'number'], ['chargesFR', `Charges déductibles France ${S.f.annee} (€)`, 'number'], ['reducFR', `Réductions d'impôt France ${S.f.annee} (€)`, 'number'],
+  ], k => {
+    if (DEDK.includes(k)) { S.f.ded ||= {}; S.f.ded[S.f.annee] = dedCour(); }
+    if (k === 'annee') {
+      Object.assign(S.f, dedAn(S.f.annee));
+      DEDK.forEach(d => { const e = $('fImp_' + d); if (e) { e.value = S.f[d]; e.parentNode.firstChild.textContent = e.parentNode.firstChild.textContent.replace(/\d{4}|\(€\)/, m => m === '(€)' ? m : S.f.annee); } });
+    }
+    calcImp();
+  });
   drawPrimesImp();
 }
+// Charges et réductions : propres à chaque année (assurance-vie, dons… pas forcément reconduits)
+const DEDK = ['chargesNC', 'reducNC', 'chargesFR', 'reducFR'];
+const dedCour = () => Object.fromEntries(DEDK.map(k => [k, +S.f[k] || 0]));
+const dedAn = a => ({ chargesNC: 0, reducNC: 0, chargesFR: 0, reducFR: 0, ...((S.f.ded || {})[a] || {}) });
 function drawPrimesImp() {
   $('tPrimes').innerHTML = S.f.primes.map((p, i) => `<tr>
 <td><input data-i="${i}" data-k="lib" value="${esc(p.lib)}" aria-label="Libellé" style="min-width:13em"></td>
@@ -816,7 +828,7 @@ function calcImp() {
   const annees = Array.from({ length: nAns }, (_, i) => y + i), surN = nAns === 1 ? 'sur l\'année' : `sur ${nAns} ans`;
   $('iProjT').textContent = nAns === 1 ? `Année ${y}` : `Sur ${nAns} ans (${y}-${y + nAns - 1})`;
   $('iProj').innerHTML = annees.map(a => {
-    let fa = a === y ? f : { ...f, terrA: f.terrB || f.terrA, salA: f.terrB ? f.salB : f.salA, terrB: null, changement: '' };
+    let fa = a === y ? f : { ...f, ...dedAn(a), terrA: f.terrB || f.terrA, salA: f.terrB ? f.salB : f.salA, terrB: null, changement: '' };
     if (a > y && f.terrB && S.f.fin && +S.f.fin.slice(0, 4) <= a) {
       fa = +S.f.fin.slice(0, 4) === a ? { ...fa, terrB: S.f.terrC || 'metro', salB: +S.f.salC || solde({ ...S.prof, terr: S.f.terrC || 'metro' }).imposable, changement: S.f.fin }
         : { ...fa, terrA: S.f.terrC || 'metro', salA: +S.f.salC || solde({ ...S.prof, terr: S.f.terrC || 'metro' }).imposable };
@@ -836,7 +848,7 @@ function calcImp() {
   $('iRecu').innerHTML = recu.map(({ a, sal, pri, imp, r }) => {
     const tot = st(sal) + st(pri), pc = x => (Math.round(x * 10) / 10).toLocaleString('fr-FR') + ' %';
     const pf = S.f.partsFR || 1, pn = S.f.partsNC || 1, rv = r.FR + r.NC;
-    const met = impotFR(rv, { parts: pf, charges: S.f.chargesFR, reductions: S.f.reducFR });
+    const da = a === +S.f.annee ? dedCour() : dedAn(a), met = impotFR(rv, { parts: pf, charges: da.chargesFR, reductions: da.reducFR });
     const taux = [
       r.FR ? [`Taux France${r.dom ? ' (avec réfaction DOM)' : ''} : ${eur(r.fr.imp)} sur ${eur(r.FR)}`, pc(r.fr.imp / r.FR * 100) + ', tranche ' + tmi(r.fr.rni / pf, P.frBareme) + ' %'] : null,
       r.NC ? [`Taux NC : ${eur(r.nc.imp)} sur ${eur(r.NC)}`, pc(r.nc.imp / r.NC * 100) + ', tranche ' + tmi(r.nc.xr / pn, P.ncBareme) + ' %'] : null,
