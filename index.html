@@ -169,6 +169,9 @@ details{margin-top:14px}summary{cursor:pointer;font-weight:600;min-height:44px;d
 <div class="panel">
 <h3 style="margin-top:0">Année et territoires</h3>
 <div class="fields" id="fImp"></div>
+<h3>Déductions par année</h3>
+<p class="note" style="margin-top:0">À remplir pour chaque année concernée (assurance-vie, dons…) : une case vide compte pour 0. N est l'année des revenus choisie en haut. Charges : montants déduits du revenu (assurance-vie en NC). Réductions : montants retirés de l'impôt (dons…).</p>
+<div class="scroll"><table class="ded"><thead><tr><th>Année</th><th class="n">Charges NC (€)</th><th class="n">Réduction NC (€)</th><th class="n">Charges France (€)</th><th class="n">Réduction France (€)</th></tr></thead><tbody id="tDed"></tbody></table></div>
 <p class="note">Salaires : net imposable mensuel (ligne « Net imposable » de l'onglet Solde). La période 2 commence à la date de changement.</p>
 </div>
 </div>
@@ -604,7 +607,7 @@ const boot = d => {
   if (S.p) Object.assign(P, revive(S.p));
   if (S.f.fin === undefined) Object.assign(S.f, { fin: '2030-09-16', terrC: 'metro', salC: 0 });
   if (S.mv.ancSejourMois === undefined) S.mv.ancSejourMois = 36;
-  if (!S.f.ded) { S.f.ded = {}; const v = dedCour(); if (Object.values(v).some(x => +x)) S.f.ded[S.f.annee] = v; }
+  if (!S.f.ded) { S.f.ded = {}; const v = dedCour(); if (Object.values(v).some(x => +x)) S.f.ded[S.f.annee] = v; Object.assign(S.f, { chargesNC: 0, reducNC: 0, chargesFR: 0, reducFR: 0 }); }
   start();
 };
 const save = () => { try { localStorage.setItem('calcSoldeImpot', JSON.stringify(S)); } catch (e) {} };
@@ -765,27 +768,30 @@ $('toImpot').onclick = () => {
 
 // ---------- Impôt ----------
 function drawImp() {
+  dedCle = '';
   fields($('fImp'), S.f, [
     ['annee', 'Année des revenus', 'number'],
     ['terrA', 'Territoire période 1', 'sel', v => terrOpts(FISC, v)], ['salA', 'Net imposable mensuel période 1 (€)', 'number'],
     ['changement', 'Date de changement', 'date'],
     ['terrB', 'Territoire période 2', 'sel', v => terrOpts(FISC, v, 'Aucun changement')], ['salB', 'Net imposable mensuel période 2 (€)', 'number'],
     ['fin', 'Fin du séjour en période 2', 'date'], ['terrC', 'Territoire après le séjour', 'sel', v => terrOpts(FISC, v)], ['salC', 'Net imposable mensuel après le séjour (€)', 'number'],
-    ['partsNC', 'Parts NC', 'number'], ['chargesNC', `Charges déductibles NC ${S.f.annee} (€)`, 'number'], ['reducNC', `Réductions d'impôt NC ${S.f.annee} (€)`, 'number'],
-    ['partsFR', 'Parts France', 'number'], ['chargesFR', `Charges déductibles France ${S.f.annee} (€)`, 'number'], ['reducFR', `Réductions d'impôt France ${S.f.annee} (€)`, 'number'],
-  ], k => {
-    if (DEDK.includes(k)) { S.f.ded ||= {}; S.f.ded[S.f.annee] = dedCour(); }
-    if (k === 'annee') {
-      Object.assign(S.f, dedAn(S.f.annee));
-      DEDK.forEach(d => { const e = $('fImp_' + d); if (e) { e.value = S.f[d]; e.parentNode.firstChild.textContent = e.parentNode.firstChild.textContent.replace(/\d{4}|\(€\)/, m => m === '(€)' ? m : S.f.annee); } });
-    }
-    calcImp();
-  });
+    ['partsNC', 'Parts NC', 'number'], ['partsFR', 'Parts France', 'number'],
+  ], calcImp);
   drawPrimesImp();
 }
 // Charges et réductions : propres à chaque année (assurance-vie, dons… pas forcément reconduits)
 const DEDK = ['chargesNC', 'reducNC', 'chargesFR', 'reducFR'];
 const dedCour = () => Object.fromEntries(DEDK.map(k => [k, +S.f[k] || 0]));
+let dedCle = '';
+function drawDed(annees) { // une ligne par année N, N+1… ; redessinée seulement si la liste d'années change (pas pendant la saisie)
+  const cle = annees.join(','); if (cle === dedCle && $('tDed').children.length) return; dedCle = cle;
+  $('tDed').innerHTML = annees.map((a, i) => `<tr><td><b>N${i ? '+' + i : ''}</b> (${a})</td>${DEDK.map(k => { const v = dedAn(a)[k];
+    return `<td class="n"><input data-a="${a}" data-k="${k}" type="number" step="any" min="0" inputmode="decimal" value="${v ? esc(v) : ''}" placeholder="0" style="width:6em" aria-label="${k} ${a}"></td>`; }).join('')}</tr>`).join('');
+}
+$('tDed').addEventListener('input', e => {
+  const t = e.target, a = t.dataset.a; if (!a) return;
+  S.f.ded ||= {}; S.f.ded[a] = { ...dedAn(a), [t.dataset.k]: t.value === '' ? 0 : +t.value }; calcImp();
+});
 const dedAn = a => ({ chargesNC: 0, reducNC: 0, chargesFR: 0, reducFR: 0, ...((S.f.ded || {})[a] || {}) });
 function drawPrimesImp() {
   $('tPrimes').innerHTML = S.f.primes.map((p, i) => `<tr>
@@ -805,7 +811,7 @@ $('tPrimes').addEventListener('click', e => { const i = e.target.dataset.del; if
 $('addPrime').onclick = () => { S.f.primes.push({ lib: 'Prime', montant: 0, date: `${S.f.annee}-01-01`, ou: 'auto', etalMois: 0, etalDebut: '' }); drawPrimesImp(); calcImp(); };
 
 function calcImp() {
-  const y = +S.f.annee, f = { ...S.f, terrB: S.f.terrB || null, changement: S.f.terrB ? S.f.changement : '' };
+  const y = +S.f.annee, f = { ...S.f, ...dedAn(y), terrB: S.f.terrB || null, changement: S.f.terrB ? S.f.changement : '' };
   const R = impotAnnee(f, y);
   $('iYear').textContent = `Impôt total sur les revenus ${y}`;
   $('iTot').textContent = eur(R.total);
@@ -825,7 +831,8 @@ function calcImp() {
   let tA = 0, tS = 0; const recu = [];
   const netTerr = k => solde({ ...S.prof, terr: k }).avantPas;
   const yFin = S.f.terrB && S.f.fin ? +S.f.fin.slice(0, 4) : 0, nAns = Math.min(10, Math.max(yFin ? yFin - y + 1 : 4, 1));
-  const annees = Array.from({ length: nAns }, (_, i) => y + i), surN = nAns === 1 ? 'sur l\'année' : `sur ${nAns} ans`;
+  const annees = Array.from({ length: nAns }, (_, i) => y + i);
+  drawDed(annees), surN = nAns === 1 ? 'sur l\'année' : `sur ${nAns} ans`;
   $('iProjT').textContent = nAns === 1 ? `Année ${y}` : `Sur ${nAns} ans (${y}-${y + nAns - 1})`;
   $('iProj').innerHTML = annees.map(a => {
     let fa = a === y ? f : { ...f, ...dedAn(a), terrA: f.terrB || f.terrA, salA: f.terrB ? f.salB : f.salA, terrB: null, changement: '' };
@@ -848,7 +855,7 @@ function calcImp() {
   $('iRecu').innerHTML = recu.map(({ a, sal, pri, imp, r }) => {
     const tot = st(sal) + st(pri), pc = x => (Math.round(x * 10) / 10).toLocaleString('fr-FR') + ' %';
     const pf = S.f.partsFR || 1, pn = S.f.partsNC || 1, rv = r.FR + r.NC;
-    const da = a === +S.f.annee ? dedCour() : dedAn(a), met = impotFR(rv, { parts: pf, charges: da.chargesFR, reductions: da.reducFR });
+    const da = dedAn(a), met = impotFR(rv, { parts: pf, charges: da.chargesFR, reductions: da.reducFR });
     const taux = [
       r.FR ? [`Taux France${r.dom ? ' (avec réfaction DOM)' : ''} : ${eur(r.fr.imp)} sur ${eur(r.FR)}`, pc(r.fr.imp / r.FR * 100) + ', tranche ' + tmi(r.fr.rni / pf, P.frBareme) + ' %'] : null,
       r.NC ? [`Taux NC : ${eur(r.nc.imp)} sur ${eur(r.NC)}`, pc(r.nc.imp / r.NC * 100) + ', tranche ' + tmi(r.nc.xr / pn, P.ncBareme) + ' %'] : null,
