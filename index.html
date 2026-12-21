@@ -104,7 +104,7 @@ details{margin-top:14px}summary{cursor:pointer;font-weight:600;min-height:44px;d
 <div class="tiles">
 <button class="tile" data-go="solde"><span class="tt">Solde mensuelle</span><span class="tv" id="hSolde"></span><span class="td">Net du mois selon le territoire, détail ligne par ligne, comparaison des outre-mer.</span></button>
 <button class="tile" data-go="primes"><span class="tt">Primes d'affectation</span><span class="tv" id="hPrimes"></span><span class="td">COMPINSDOM, INSDOM, ELOI, supplément, réinstallation : montant, date et calcul détaillé.</span></button>
-<button class="tile" data-go="impot"><span class="tt">Impôt</span><span class="tv" id="hImpot"></span><span class="td">Année partagée entre deux territoires, sommes perçues par année, projection sur quatre ans.</span></button>
+<button class="tile" data-go="impot"><span class="tt">Impôt</span><span class="tv" id="hImpot"></span><span class="td">Année partagée entre deux territoires, sommes perçues par année, projection sur toute la durée du séjour.</span></button>
 <button class="tile pa" data-go="param"><span class="tt">Paramètres</span><span class="td">Barèmes, taux et plafonds utilisés par les calculs, modifiables.</span></button>
 </div>
 <p class="note">Tes saisies restent sur cet appareil. Estimation non officielle, à vérifier sur bulletin de solde et auprès des services fiscaux.</p>
@@ -184,10 +184,10 @@ details{margin-top:14px}summary{cursor:pointer;font-weight:600;min-height:44px;d
 <div class="row"><button class="b g" id="addPrime">Ajouter une prime</button></div>
 <p class="note">« Imposée : auto » suit la date de versement. L'étalement ne vaut qu'en Nouvelle-Calédonie (prorata des mois couverts dans chaque année). Laisser 0 pour tout déclarer l'année du versement.</p>
 <h2>Sommes perçues par année</h2>
-<p class="sub">Salaires nets avant impôt (onglet Solde, appliqué à chaque territoire) et primes nettes, sur la durée de l'affectation. Le salaire après le séjour reprend ton profil dans le territoire choisi.</p>
+<p class="sub">Salaires nets avant impôt (onglet Solde, appliqué à chaque territoire) et primes nettes, de l'année choisie jusqu'à l'année de fin du séjour (séjour réglementaire + prolongation, onglet Primes). Le salaire après le séjour reprend ton profil dans le territoire choisi.</p>
 <div class="kpis" id="iRecuTot"></div>
 <div class="recu" id="iRecu"></div>
-<h2>Sur quatre ans</h2>
+<h2 id="iProjT">Sur quatre ans</h2>
 <p class="sub">Les années suivantes reprennent le salaire de la période 2 jusqu'à la fin du séjour, puis celui d'après le séjour (laissé à 0, il est estimé avec ton profil de l'onglet Solde dans le territoire choisi), et la part étalée des primes.</p>
 <div class="scroll"><table><thead><tr><th>Année</th><th class="n">Impôt France</th><th class="n">Impôt NC</th><th class="n">Total</th><th class="n">Total sans étalement</th></tr></thead><tbody id="iProj"></tbody></table></div>
 </section>
@@ -719,6 +719,10 @@ function drawMv() {
 function calcPrimes() {
   let pr = [];
   try { pr = primes(S.mv); } catch (e) { pr = []; }
+  if (T[S.mv.nouv] && T[S.mv.nouv].kind === 'COM' && S.mv.nouvArr && S.f.terrB === S.mv.nouv) { // fin du séjour = séjour réglementaire + prolongation
+    const fin = addJ(addM(S.mv.nouvArr, S.mv.sejourMois), Math.max(0, +S.mv.prolongJours || 0));
+    if (S.f.fin !== fin) { S.f.fin = fin; const e = $('fImp_fin'); if (e) e.value = fin; if (S._boot) calcImp(); }
+  }
   lastPrimes = pr.map(x => {
     const terr = x.payeur === 'anc' ? S.mv.anc : S.mv.nouv, r = primeNet(x.brut, terr, P, { lib: x.lib, bm: solde({ ...S.prof, terr }).brut });
     return { ...x, terr, ret: r.ret, net: x.brut - r.ret, imposable: x.brut - r.ded };
@@ -796,7 +800,10 @@ function calcImp() {
   const etal = S.f.primes.some(p => p.etalMois > 0);
   let tA = 0, tS = 0; const recu = [];
   const netTerr = k => solde({ ...S.prof, terr: k }).avantPas;
-  $('iProj').innerHTML = [y, y + 1, y + 2, y + 3].map(a => {
+  const yFin = S.f.terrB && S.f.fin ? +S.f.fin.slice(0, 4) : 0, nAns = Math.min(10, Math.max(yFin ? yFin - y + 1 : 4, 1));
+  const annees = Array.from({ length: nAns }, (_, i) => y + i), surN = nAns === 1 ? 'sur l\'année' : `sur ${nAns} ans`;
+  $('iProjT').textContent = nAns === 1 ? `Année ${y}` : `Sur ${nAns} ans (${y}-${y + nAns - 1})`;
+  $('iProj').innerHTML = annees.map(a => {
     let fa = a === y ? f : { ...f, terrA: f.terrB || f.terrA, salA: f.terrB ? f.salB : f.salA, terrB: null, changement: '' };
     if (a > y && f.terrB && S.f.fin && +S.f.fin.slice(0, 4) <= a) {
       fa = +S.f.fin.slice(0, 4) === a ? { ...fa, terrB: S.f.terrC || 'metro', salB: +S.f.salC || solde({ ...S.prof, terr: S.f.terrC || 'metro' }).imposable, changement: S.f.fin }
@@ -808,8 +815,8 @@ function calcImp() {
     const pri = lastPrimes.filter(x => +x.date.slice(0, 4) === a).map(x => ({ lib: x.lib.replace(/^Complément d'indemnité d'installation DOM /, '').replace(/^Indemnité d'éloignement /, '').replace(/^Supplément d'éloignement /, ''), v: x.net }));
     recu.push({ a, sal, pri, imp: r.total });
     return `<tr><td>${a}</td><td class="n">${eur(r.fr.imp)}</td><td class="n">${eur(r.nc.imp)}</td><td class="n"><b>${eur(r.total)}</b></td><td class="n">${eur(s.total)}</td></tr>`;
-  }).join('') + `<tr class="tot"><td>Quatre ans</td><td></td><td></td><td class="n">${eur(tA)}</td><td class="n">${eur(tS)}</td></tr>`
-    + (etal ? `<tr><td colspan="5" class="note">${tA < tS ? `Étaler fait économiser ${eur(tS - tA)} sur quatre ans.` : tA > tS ? `Ne pas étaler fait économiser ${eur(tA - tS)} sur quatre ans.` : 'Même total avec ou sans étalement.'}</td></tr>` : '');
+  }).join('') + `<tr class="tot"><td>${nAns === 1 ? 'Total' : nAns + ' ans'}</td><td></td><td></td><td class="n">${eur(tA)}</td><td class="n">${eur(tS)}</td></tr>`
+    + (etal ? `<tr><td colspan="5" class="note">${tA < tS ? `Étaler fait économiser ${eur(tS - tA)} ${surN}.` : tA > tS ? `Ne pas étaler fait économiser ${eur(tA - tS)} ${surN}.` : 'Même total avec ou sans étalement.'}</td></tr>` : '');
   const st = l => l.reduce((t, x) => t + x.v, 0);
   const gS = recu.reduce((t, r) => t + st(r.sal), 0), gP = recu.reduce((t, r) => t + st(r.pri), 0), gI = recu.reduce((t, r) => t + r.imp, 0);
   $('iRecuTot').innerHTML = [[`Total perçu ${recu[0].a}-${recu.at(-1).a}`, gS + gP, 1], ['dont salaires', gS], ['dont primes', gP], ['Impôts', -gI], ['Reste après impôt', gS + gP - gI, 1]]
