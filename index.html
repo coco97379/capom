@@ -722,7 +722,7 @@ function calcPrimes() {
   try { pr = primes(S.mv); } catch (e) { pr = []; }
   if (T[S.mv.nouv] && T[S.mv.nouv].kind === 'COM' && S.mv.nouvArr && S.f.terrB === S.mv.nouv) { // fin du séjour = séjour réglementaire + prolongation
     const fin = addJ(addM(S.mv.nouvArr, S.mv.sejourMois), Math.max(0, +S.mv.prolongJours || 0));
-    if (S.f.fin !== fin) { S.f.fin = fin; const e = $('fImp_fin'); if (e) e.value = fin; if (S._boot) calcImp(); }
+    if (S.f.fin !== fin) { S.f.fin = fin; const e = $('fImp_fin'); if (e) e.value = fin; }
   }
   lastPrimes = pr.map(x => {
     const terr = x.payeur === 'anc' ? S.mv.anc : S.mv.nouv, r = primeNet(x.brut, terr, P, { lib: x.lib, bm: solde({ ...S.prof, terr }).brut });
@@ -739,12 +739,23 @@ function calcPrimes() {
   const parAn = {};
   const court = l => { const m = l.match(/\(([A-Z]+)\)(.*)$/); return m ? m[1] + m[2].replace(/^,\s*/, ' ') : l; };
   lastPrimes.forEach(x => (parAn[x.date.slice(0, 4)] ||= []).push(x));
+  syncAuto();
   $('pKpis').innerHTML = Object.entries(parAn).sort().map(([a, l]) => `<div>Versé en ${a}<b>${eur(l.reduce((s, x) => s + x.net, 0))}</b>
 <ul class="mini">${l.map(x => `<li><span>${esc(court(x.lib))}</span><span>${eur(x.net)}</span></li>`).join('')}</ul></div>`).join('');
   save();
 }
+// Les primes calculées sont reportées d'office dans l'onglet Impôt (perçu et imposé restent cohérents) ; les réglages d'étalement déjà faits sont gardés.
+function syncAuto() {
+  const old = {}; S.f.primes.filter(p => p.auto).forEach(p => old[p.lib] = p);
+  const neu = lastPrimes.map(x => { const lib = x.lib.replace(/\s*\(.*\)/, '').replace('Indemnité', 'Ind.'), o = old[lib] || {};
+    return { lib, montant: Math.round(x.imposable), date: x.date, ou: o.ou || 'auto', etalMois: o.etalMois || 0, etalDebut: o.etalDebut || S.mv.nouvArr, auto: true }; });
+  const avant = JSON.stringify(S.f.primes.filter(p => p.auto));
+  S.f.primes = S.f.primes.filter(p => !p.auto).concat(neu);
+  if (S._boot && JSON.stringify(neu) !== avant) { drawImp(); calcImp(); }
+  else if (S._boot) calcImp();
+}
 $('toImpot').onclick = () => {
-  S.f.primes = S.f.primes.filter(p => !p.auto).concat(lastPrimes.map(x => ({ lib: x.lib.replace(/\s*\(.*\)/, '').replace('Indemnité', 'Ind.'), montant: Math.round(x.imposable), date: x.date, ou: 'auto', etalMois: 0, etalDebut: S.mv.nouvArr, auto: true })));
+  syncAuto();
   if (!S.f.changement) S.f.changement = S.mv.nouvArr;
   if (T[S.mv.nouv].kind === 'COM') S.f.fin = addJ(addM(S.mv.nouvArr, S.mv.sejourMois), Math.max(0, +S.mv.prolongJours || 0));
   $('pMsg').textContent = `${lastPrimes.length} prime(s) ajoutée(s) dans l'onglet Impôt, en net imposable.`;
