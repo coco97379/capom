@@ -197,6 +197,14 @@ summary h3::after{content:" — cliquer pour déplier";font-size:12px;font-weigh
 <div class="panel">
 <h3 style="margin-top:0">Année et territoires</h3>
 <div class="fields" id="fImp"></div>
+<details id="dP3" open hidden><summary><h3 style="margin:0">Salaire après le séjour <small style="font-weight:400;color:var(--mute)">(fin d'affectation, calculé ici)</small></h3></summary>
+<p class="note" style="margin-top:4px" id="p3Info"></p>
+<div class="fields" id="fP3"></div>
+<div class="kpis" id="p3Kpis"></div>
+<h4 style="margin:12px 0 4px">Indemnités après le séjour</h4>
+<div class="scroll"><table class="edit stack"><thead><tr><th>Libellé</th><th>Type</th><th class="n">Valeur</th><th>Impos.</th><th>Pension</th><th>Hors COM</th><th>Sans CSG</th><th></th></tr></thead><tbody id="tLignes3" class="lg"></tbody></table></div>
+<div class="row"><button class="b g" id="addLigne3">Ajouter une ligne</button><button class="b g" id="copyL3">Recopier les indemnités du salaire 1</button></div>
+</details>
 <h3>Déductions par année</h3>
 <p class="note" style="margin-top:0">À remplir pour chaque année concernée (assurance-vie, dons…) : une case vide compte pour 0. N est l'année des revenus choisie en haut. Charges : montants déduits du revenu (assurance-vie en NC). Réductions : montants retirés de l'impôt (dons…).</p>
 <div class="scroll"><table class="ded"><thead><tr><th>Année</th><th class="n">Charges NC (€)</th><th class="n">Réduction NC (€)</th><th class="n">Charges France (€)</th><th class="n">Réduction France (€)</th></tr></thead><tbody id="tDed"></tbody></table></div>
@@ -711,6 +719,8 @@ function marque() {
 }
 // Lignes toujours déduites (abattement indemnitaire, rub. 1280) : saisies en positif ou en négatif, elles comptent en moins.
 const estDed = l => l.ded || l.rub === '1280' || /abattement/i.test(l.lib || '');
+const P3 = () => S.f.p3 ||= { sb: (S.prof.p2 && +S.prof.p2.sb) || S.prof.sb, nbiPts: 0, logement: 'aucun', logFixe: 0, cosp: 0, ircv: 0, sufa: 0, lignes: JSON.parse(JSON.stringify(S.prof.lignes)) };
+const L3 = () => P3().lignes;
 const L1 = () => S.prof.lignes, L2 = () => (S.prof.p2 ||= {}).lignes ||= JSON.parse(JSON.stringify(S.prof.lignes));
 function drawL(tb, arr) {
   $(tb).innerHTML = arr.map((l, i) => `<tr>
@@ -721,7 +731,7 @@ ${['imp', 'pension', 'horsCom', 'sansCsg'].map(k => `<td><input type="checkbox" 
 <td><button class="x" data-del="${i}" aria-label="Supprimer">×</button></td></tr>`).join('');
 }
 function drawLignes() { drawL('tLignes', L1()); if (S.prof.chg) drawL('tLignes2', L2()); }
-for (const [tb, get, add] of [['tLignes', L1, 'addLigne'], ['tLignes2', L2, 'addLigne2']]) {
+for (const [tb, get, add] of [['tLignes', L1, 'addLigne'], ['tLignes2', L2, 'addLigne2'], ['tLignes3', L3, 'addLigne3']]) {
   $(tb).addEventListener('input', e => {
     const t = e.target, i = t.dataset.i; if (i == null) return;
     const l = get()[i], k = t.dataset.k;
@@ -732,6 +742,7 @@ for (const [tb, get, add] of [['tLignes', L1, 'addLigne'], ['tLignes2', L2, 'add
   $(tb).addEventListener('click', e => { const i = e.target.dataset.del; if (i != null) { get().splice(i, 1); drawL(tb, get()); calcSolde(); } });
   $(add).onclick = () => { get().push({ lib: 'Nouvelle indemnité', mode: 'fixe', val: 0, imp: true }); drawL(tb, get()); calcSolde(); };
 }
+$('copyL3').onclick = () => { P3().lignes = JSON.parse(JSON.stringify(S.prof.lignes)); drawL('tLignes3', L3()); calcImp(); };
 $('copyL2').onclick = () => { S.prof.p2.lignes = JSON.parse(JSON.stringify(S.prof.lignes)); drawL('tLignes2', L2()); calcSolde(); };
 $('resetProf').onclick = () => { S.prof = def().prof; drawProf(); drawLignes(); calcSolde(); };
 
@@ -895,9 +906,10 @@ function drawImp() {
     ['terrA', 'Territoire période 1', 'sel', v => terrOpts(FISC, v)], ['salA', 'Net imposable mensuel période 1 (€)', 'number'],
     ['changement', 'Date de changement', 'date'],
     ['terrB', 'Territoire période 2', 'sel', v => terrOpts(FISC, v, 'Aucun changement')], ['salB', 'Net imposable mensuel période 2 (€)', 'number'],
-    ['fin', 'Fin du séjour en période 2', 'date'], ['terrC', 'Territoire après le séjour', 'sel', v => terrOpts(FISC, v)], ['salC', 'Net imposable mensuel après le séjour (€)', 'number'],
+    ['fin', 'Fin du séjour en période 2', 'date'], ['terrC', 'Territoire après le séjour', 'sel', v => terrOpts(FISC, v)],
     ['partsNC', 'Parts NC', 'number'], ['partsFR', 'Parts France', 'number'],
-  ], calcImp);
+  ], k => { if (['terrB', 'fin', 'terrC'].includes(k)) drawP3(); calcImp(); });
+  drawP3();
   drawPrimesImp();
 }
 // Charges et réductions : propres à chaque année (assurance-vie, dons… pas forcément reconduits)
@@ -931,6 +943,22 @@ $('tPrimes').addEventListener('change', e => {
 $('tPrimes').addEventListener('click', e => { const i = e.target.dataset.del; if (i != null) { S.f.primes.splice(i, 1); drawPrimesImp(); calcImp(); } });
 $('addPrime').onclick = () => { S.f.primes.push({ lib: 'Prime', montant: 0, date: `${S.f.annee}-01-01`, ou: 'auto', etalMois: 0, etalDebut: '' }); drawPrimesImp(); calcImp(); };
 
+const prof3 = () => { const q = P3(); return { ...S.prof, terr: S.f.terrC || 'metro', sb: +q.sb || 0, nbiPts: q.nbiPts, nbi: nbiEur(q.nbiPts), logement: q.logement || 'aucun', logFixe: +q.logFixe || 0, cosp: +q.cosp || 0, ircv: +q.ircv || 0, sufa: +q.sufa || 0, lignes: q.lignes }; };
+function drawP3() {
+  const on = !!(S.f.terrB && S.f.fin); $('dP3').hidden = !on; if (!on) return;
+  const k = S.f.terrC || 'metro', com = T[k].kind === 'COM';
+  $('p3Info').textContent = `Salaire perçu en ${T[k].nom} à partir du ${S.f.fin.split('-').reverse().join('/')} (fin du séjour). Prérempli, à ajuster : nouvelle solde de base, NBI, indemnités de la future unité.`;
+  fields($('fP3'), P3(), [
+    ['sb', 'Solde de base (€/mois) · rub. 1010', 'number'], ['nbiPts', 'NBI (points) · rub. 1057', 'sel', NBIOPTS],
+    ['logement', 'Retenue logement', 'sel', LOGOPTS], ['logFixe', 'Montant logement fixe (€)', 'number'],
+  ].concat(com ? [['cosp', 'COSP (€/mois, hors index) · « COMP SPEC SOLDE »', 'number'], ['ircv', 'IRCV (€/mois, hors index) · « IND RESIDENCE CHERTE VIE »', 'number']] : [], [['sufa', 'Supplément familial de solde (SUFA, €)', 'number']]), calcImp);
+  drawL('tLignes3', L3());
+}
+function calcP3() {
+  if ($('dP3').hidden) return;
+  const s = solde(prof3()); S.f.salC = s.imposable;
+  $('p3Kpis').innerHTML = [['Net versé', s.net], ['Net avant impôt', s.avantPas], ['Net imposable', s.imposable]].map(([a, b]) => `<div>${a}<b>${eur(b, 2)}</b></div>`).join('');
+}
 function verifSync() { // l'impôt utilise les salaires envoyés : prévenir s'ils ne correspondent plus à l'onglet Solde
   const d = [], e2 = x => eur(x, 2);
   if (S.f.terrA === S.prof.terr) { const v = solde(S.prof).imposable; if (Math.abs(v - (+S.f.salA || 0)) > 1) d.push(`période 1 : ${e2(+S.f.salA || 0)} ici, ${e2(v)} dans l'onglet Solde`); }
@@ -940,6 +968,7 @@ function verifSync() { // l'impôt utilise les salaires envoyés : prévenir s'i
 }
 function calcImp() {
   verifSync();
+  calcP3();
   const y = +S.f.annee, f = { ...S.f, ...dedAn(y), terrB: S.f.terrB || null, changement: S.f.terrB ? S.f.changement : '' };
   const R = impotAnnee(f, y);
   $('iYear').textContent = `Impôt total sur les revenus ${y}`;
@@ -959,7 +988,7 @@ function calcImp() {
   const etal = S.f.primes.some(p => p.etalMois > 0);
   let tA = 0, tS = 0; const recu = [];
   // Net avant impôt : profil du salaire 1 pour la 1re période de l'année choisie, salaire 2 (si coché) pour son territoire ensuite
-  const netTerr = (k, p1) => (!p1 && S.prof.chg && prof2().terr === k ? solde(prof2()) : solde({ ...S.prof, terr: k })).avantPas;
+  const netTerr = (k, m) => (m === 'p3' ? solde(prof3()) : m === 'p2' && S.prof.chg && prof2().terr === k ? solde(prof2()) : solde({ ...S.prof, terr: k })).avantPas;
   const yFin = S.f.terrB && S.f.fin ? +S.f.fin.slice(0, 4) : 0, nAns = Math.min(10, Math.max(yFin ? yFin - y + 1 : 4, 1));
   const annees = Array.from({ length: nAns }, (_, i) => y + i);
   drawDed(annees); const surN = nAns === 1 ? 'sur l\'année' : `sur ${nAns} ans`;
@@ -967,12 +996,13 @@ function calcImp() {
   $('iProj').innerHTML = annees.map(a => {
     let fa = a === y ? f : { ...f, ...dedAn(a), terrA: f.terrB || f.terrA, salA: f.terrB ? f.salB : f.salA, terrB: null, changement: '' };
     if (a > y && f.terrB && S.f.fin && +S.f.fin.slice(0, 4) <= a) {
-      fa = +S.f.fin.slice(0, 4) === a ? { ...fa, terrB: S.f.terrC || 'metro', salB: +S.f.salC || solde({ ...S.prof, terr: S.f.terrC || 'metro' }).imposable, changement: S.f.fin }
-        : { ...fa, terrA: S.f.terrC || 'metro', salA: +S.f.salC || solde({ ...S.prof, terr: S.f.terrC || 'metro' }).imposable };
+      fa = +S.f.fin.slice(0, 4) === a ? { ...fa, terrB: S.f.terrC || 'metro', salB: solde(prof3()).imposable, changement: S.f.fin }
+        : { ...fa, terrA: S.f.terrC || 'metro', salA: solde(prof3()).imposable };
     }
     const r = impotAnnee(fa, a), s = impotAnnee({ ...fa, sansEtalement: true }, a);
     tA += r.total; tS += s.total;
-    const sal = [[fa.terrA, r.mA, a === y], [fa.terrB, r.mB, false]].filter(([k, m]) => k && m > 0).map(([k, m, p1]) => ({ lib: `Salaire ${T[k].nom.replace(/ \(.*\)/, '')} : ${m.toFixed(1).replace('.', ',')} mois × ${eur(netTerr(k, p1))}`, v: m * netTerr(k, p1) }));
+    const yF = S.f.terrB && S.f.fin ? +S.f.fin.slice(0, 4) : 0, mA = a === y ? 'p1' : yF && a > yF ? 'p3' : 'p2', mB = a === y ? 'p2' : 'p3';
+    const sal = [[fa.terrA, r.mA, mA], [fa.terrB, r.mB, mB]].filter(([k, m]) => k && m > 0).map(([k, m, p1]) => ({ lib: `Salaire ${T[k].nom.replace(/ \(.*\)/, '')} : ${m.toFixed(1).replace('.', ',')} mois × ${eur(netTerr(k, p1))}`, v: m * netTerr(k, p1) }));
     const pri = lastPrimes.filter(x => +x.date.slice(0, 4) === a).map(x => ({ lib: x.lib.replace(/^Complément d'indemnité d'installation DOM /, '').replace(/^Indemnité d'éloignement /, '').replace(/^Supplément d'éloignement /, ''), v: x.net }));
     recu.push({ a, sal, pri, imp: r.total, r });
     return `<tr><td>${a}</td><td class="n">${eur(r.fr.imp)}</td><td class="n">${eur(r.nc.imp)}</td><td class="n"><b>${eur(r.total)}</b></td><td class="n">${eur(s.total)}</td></tr>`;
