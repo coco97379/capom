@@ -241,6 +241,7 @@ const P = {
   csgAssiette: 98.25, csgDed: 6.8, csgNonDed: 2.4, crds: 0.5,
   pscForfait: 9.23, pscSolid: 0.65, pscAutres: 0.50, pscEmployeur: 23.08, fondsPrev: 3.85,
   majdom: 25, logementTaux: 10,
+  nbiPointAnnuel: 59.0734, // valeur annuelle du point d'indice / 100 : NBI mensuelle = points × valeur / 12 (20 points = 98,46 €)
   // Nouvelle-Calédonie
   ccs: 2, ccsDeductible: false, ruammT1: 3.85, ruammT2: 1.25, ruammPlafondXpf: 513900,
   // Polynésie, SPM, WF, Mayotte
@@ -610,8 +611,8 @@ const LIGNES0 = [
 ];
 const def = () => ({
   tab: 'solde',
-  prof: { sb: 2087.26, nbi: 98.46, terr: 'guyane', lignes: JSON.parse(JSON.stringify(LIGNES0)), cosp: 0, ircv: 0, sufa: 0, logement: 'fixe', logFixe: 24.24, pas: 5.9, autres: 11 },
-  mv: { sb: 2087.26, nbi: 98.46, conj: 0, enf: 0, anc: 'guyane', ancArr: '2023-08-15', dep: '2027-09-15', nouv: 'ncgn', nouvArr: '2027-09-16', sejourMois: 36, rangDom: 1, prolongJours: 0, avanceEloi: false, ancSejourMois: 36, ancAvance: false },
+  prof: { sb: 2087.26, nbi: 98.46, nbiPts: 20, terr: 'guyane', lignes: JSON.parse(JSON.stringify(LIGNES0)), cosp: 0, ircv: 0, sufa: 0, logement: 'fixe', logFixe: 24.24, pas: 5.9, autres: 11 },
+  mv: { sb: 2087.26, nbi: 98.46, nbiPts: 20, conj: 0, enf: 0, anc: 'guyane', ancArr: '2023-08-15', dep: '2027-09-15', nouv: 'ncgn', nouvArr: '2027-09-16', sejourMois: 36, rangDom: 1, prolongJours: 0, avanceEloi: false, ancSejourMois: 36, ancAvance: false },
   f: { annee: 2027, terrA: 'guyane', terrB: 'ncgn', changement: '2027-09-16', salA: 3304.29, salB: 4424.6, partsFR: 1, partsNC: 1, chargesNC: 0, reducNC: 0, chargesFR: 0, reducFR: 0, primes: [], fin: '2030-09-16', terrC: 'metro', salC: 0 },
   p: null,
 });
@@ -623,6 +624,7 @@ const boot = d => {
   if (S.p) Object.assign(P, revive(S.p));
   if (S.f.fin === undefined) Object.assign(S.f, { fin: '2030-09-16', terrC: 'metro', salC: 0 });
   if (S.mv.ancSejourMois === undefined) S.mv.ancSejourMois = 36;
+  syncNbi();
   S.prof.lignes.forEach(l => { if (!l.rub) { const m = LIGNES0.find(x => x.lib === l.lib); if (m) l.rub = m.rub; } if (estDed(l) && l.val > 0) l.val = -l.val; });
   if (!S.f.ded) { S.f.ded = {}; const v = dedCour(); if (Object.values(v).some(x => +x)) S.f.ded[S.f.annee] = v; Object.assign(S.f, { chargesNC: 0, reducNC: 0, chargesFR: 0, reducFR: 0 }); }
   start();
@@ -659,11 +661,20 @@ function tab(t) {
   save();
 }
 
+// ---------- NBI en points ----------
+const NBIPTS = [0, 10, 15, 20, 25, 30, 40, 50];
+const nbiEur = pts => Math.round((+pts || 0) * P.nbiPointAnnuel / 12 * 100) / 100;
+const NBIOPTS = v => NBIPTS.map(n => `<option value="${n}"${+v === n ? ' selected' : ''}>${n ? `${n} points (${eur(nbiEur(n), 2)}/mois)` : 'Aucune'}</option>`).join('');
+const versPts = e => { if (!+e) return 0; const n = e / (P.nbiPointAnnuel / 12); return NBIPTS.reduce((a, b) => Math.abs(b - n) < Math.abs(a - n) ? b : a); };
+function syncNbi() { // le montant en euros suit toujours les points choisis
+  for (const o of [S.prof, S.prof.p2, S.mv]) if (o) { if (o.nbiPts === undefined) o.nbiPts = versPts(+o.nbi || 0); o.nbi = nbiEur(o.nbiPts); }
+}
+
 // ---------- Solde ----------
 function drawProf() {
   fields($('fProf'), S.prof, [
     ['terr', 'Territoire d\'affectation', 'sel', v => terrOpts(ALL, v)],
-    ['sb', 'Solde de base (€/mois) · rub. 1010', 'number'], ['nbi', 'NBI (€/mois) · rub. 1057', 'number'],
+    ['sb', 'Solde de base (€/mois) · rub. 1010', 'number'], ['nbiPts', 'NBI (points) · rub. 1057, colonne Base', 'sel', NBIOPTS],
     ['logement', 'Retenue logement · rub. 7015 en DOM', 'sel', v => [['aucun', 'Aucune'], ['taux', '10 % (logement meublé État)'], ['fixe', 'Montant fixe']].map(([a, b]) => `<option value="${a}"${a === v ? ' selected' : ''}>${b}</option>`).join('')],
     ['logFixe', 'Montant logement fixe (€) · rub. 7015', 'number'],
     ['pas', 'Taux de prélèvement à la source (%) · rub. /5T0, colonne Taux', 'number'],
@@ -704,6 +715,7 @@ $('addLigne').onclick = () => { S.prof.lignes.push({ lib: 'Nouvelle indemnité',
 $('resetProf').onclick = () => { S.prof = def().prof; drawProf(); drawLignes(); calcSolde(); };
 
 function calcSolde() {
+  syncNbi();
   const s = solde(S.prof);
   calcP2();
   $('sTerr').textContent = s.terr.nom;
@@ -724,16 +736,17 @@ const LOGOPTS = v => [['aucun', 'Aucune'], ['taux', '10 % (logement meublé Éta
 const prof2 = () => { const q = S.prof.p2 || {}; return { ...S.prof, terr: q.terr || S.prof.terr, sb: +q.sb || 0, nbi: +q.nbi || 0, logement: q.logement || 'aucun', logFixe: +q.logFixe || 0 }; };
 function drawP2() {
   const on = !!S.prof.chg; $('chgSal').checked = on; $('pP2').hidden = !on; if (!on) return;
-  S.prof.p2 ||= { terr: S.prof.terr, date: S.f.changement || '', sb: S.prof.sb, nbi: S.prof.nbi, logement: S.prof.logement, logFixe: S.prof.logFixe };
+  S.prof.p2 ||= { terr: S.prof.terr, date: S.f.changement || '', sb: S.prof.sb, nbi: S.prof.nbi, nbiPts: S.prof.nbiPts, logement: S.prof.logement, logFixe: S.prof.logFixe };
   fields($('fP2'), S.prof.p2, [
     ['date', 'Date du changement', 'date'], ['terr', 'Territoire après le changement', 'sel', v => terrOpts(ALL, v)],
-    ['sb', 'Nouvelle solde de base (€/mois) · rub. 1010', 'number'], ['nbi', 'Nouvelle NBI (€/mois) · rub. 1057', 'number'],
+    ['sb', 'Nouvelle solde de base (€/mois) · rub. 1010', 'number'], ['nbiPts', 'Nouvelle NBI (points) · rub. 1057', 'sel', NBIOPTS],
     ['logement', 'Retenue logement', 'sel', LOGOPTS], ['logFixe', 'Montant logement fixe (€)', 'number'],
   ], calcP2);
   calcP2();
 }
 function calcP2() {
   if (!S.prof.chg) return;
+  syncNbi();
   const s = solde(prof2());
   $('p2Kpis').innerHTML = [['Net versé', s.net], ['Net avant impôt', s.avantPas], ['Net imposable', s.imposable]].map(([a, b]) => `<div>${a}<b>${eur(b, 2)}</b></div>`).join('');
   save();
@@ -763,11 +776,12 @@ function drawMv() {
     ['avanceEloi', 'Si COM : avance de la 2e fraction ELOI à mi-séjour', 'chk'],
   ], calcPrimes);
   fields($('fMvC'), S.mv, [
-    ['sb', 'Solde de base (€) · rub. 1010', 'number'], ['nbi', 'NBI (€) · rub. 1057', 'number'],
+    ['sb', 'Solde de base (€) · rub. 1010', 'number'], ['nbiPts', 'NBI (points) · rub. 1057, colonne Base', 'sel', NBIOPTS],
     ['conj', 'Marié ou pacsé', 'chk'], ['enf', 'Enfants à charge', 'number'],
   ], calcPrimes);
 }
 function calcPrimes() {
+  syncNbi();
   let pr = [];
   try { pr = primes(S.mv); } catch (e) { pr = []; }
   if (T[S.mv.nouv] && T[S.mv.nouv].kind === 'COM' && S.mv.nouvArr && S.f.terrB === S.mv.nouv) { // fin du séjour = séjour réglementaire + prolongation
@@ -921,7 +935,7 @@ ${taux.map(([l, v]) => `<li class="tx"><span>${l}</span><span>${v}</span></li>`)
 // ---------- Paramètres ----------
 const PL = {
   xpf: 'F CFP pour 1 €', pensionTaux: 'Cotisation pension (% SB + ISSP)', pensionNbiTaux: 'Cotisation pension NBI (%)', rafpTaux: 'RAFP (%)', rafpPlafond: 'Plafond RAFP (% SB)',
-  csgAssiette: 'Assiette CSG (%)', csgDed: 'CSG déductible (%)', csgNonDed: 'CSG non déductible (%)', crds: 'CRDS (%)',
+  nbiPointAnnuel: 'NBI : valeur annuelle d\'un point (€)', csgAssiette: 'Assiette CSG (%)', csgDed: 'CSG déductible (%)', csgNonDed: 'CSG non déductible (%)', crds: 'CRDS (%)',
   pscForfait: 'PSC forfait agent (€)', pscSolid: 'PSC solidarité (% SB)', pscAutres: 'PSC contributions add. (€)', pscEmployeur: 'PSC part employeur imposable (€)', fondsPrev: 'Fonds prévoyance militaire (€)',
   majdom: 'MAJDOM (% SB)', logementTaux: 'Retenue logement (%)',
   ccs: 'CCS NC (%)', ccsDeductible: 'CCS déductible (oui/non)', ruammT1: 'RUAMM tranche 1 (%)', ruammT2: 'RUAMM tranche 2 (%)', ruammPlafondXpf: 'Plafond RUAMM T1 (F/mois)',
@@ -949,8 +963,8 @@ $('resetP').onclick = () => { Object.assign(P, revive(P0)); S.p = null; drawP();
 
 const vide = () => {
   const d = def();
-  d.prof = { sb: 0, nbi: 0, terr: 'metro', lignes: LIGNES0.map(l => ({ ...l, val: 0 })), cosp: 0, ircv: 0, sufa: 0, logement: 'aucun', logFixe: 0, pas: 0, autres: 0 };
-  d.mv = { sb: 0, nbi: 0, conj: false, enf: 0, anc: 'metro', ancArr: '', dep: '', nouv: 'metro', nouvArr: '', sejourMois: 36, rangDom: 1, prolongJours: 0, avanceEloi: false, ancSejourMois: 36, ancAvance: false };
+  d.prof = { sb: 0, nbi: 0, nbiPts: 0, terr: 'metro', lignes: LIGNES0.map(l => ({ ...l, val: 0 })), cosp: 0, ircv: 0, sufa: 0, logement: 'aucun', logFixe: 0, pas: 0, autres: 0 };
+  d.mv = { sb: 0, nbi: 0, nbiPts: 0, conj: false, enf: 0, anc: 'metro', ancArr: '', dep: '', nouv: 'metro', nouvArr: '', sejourMois: 36, rangDom: 1, prolongJours: 0, avanceEloi: false, ancSejourMois: 36, ancAvance: false };
   d.f = { annee: new Date().getFullYear(), terrA: 'metro', terrB: '', changement: '', salA: 0, salB: 0, partsFR: 1, partsNC: 1, chargesNC: 0, reducNC: 0, chargesFR: 0, reducFR: 0, primes: [], fin: '', terrC: 'metro', salC: 0 };
   return d;
 };
