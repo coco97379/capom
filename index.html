@@ -580,7 +580,7 @@ const revive = o => JSON.parse(JSON.stringify(o), (k, v) => v === 'inf' ? Infini
 
 const LIGNES0 = [
   { rub: '1300', lib: 'Ind. sujétion spéciale police (ISSP)', mode: 'pct', val: 28.5, imp: true, pension: true },
-  { rub: '1280', lib: 'Abattement indemnitaire', mode: 'fixe', val: -23.17, imp: true },
+  { rub: '1280', lib: 'Abattement indemnitaire', mode: 'fixe', val: -23.17, imp: true, ded: true },
   { rub: '1330', lib: 'Alloc. mission judiciaire (AMJ)', mode: 'fixe', val: 176.22, imp: true },
   { rub: '1335', lib: 'Majoration AMJGEND', mode: 'fixe', val: 28.78, imp: true },
   { rub: '1350', lib: 'Ind. entretien retouche (IERR)', mode: 'fixe', val: 17.33, imp: false, sansCsg: true },
@@ -607,7 +607,7 @@ const boot = d => {
   if (S.p) Object.assign(P, revive(S.p));
   if (S.f.fin === undefined) Object.assign(S.f, { fin: '2030-09-16', terrC: 'metro', salC: 0 });
   if (S.mv.ancSejourMois === undefined) S.mv.ancSejourMois = 36;
-  S.prof.lignes.forEach(l => { if (!l.rub) { const m = LIGNES0.find(x => x.lib === l.lib); if (m) l.rub = m.rub; } });
+  S.prof.lignes.forEach(l => { if (!l.rub) { const m = LIGNES0.find(x => x.lib === l.lib); if (m) l.rub = m.rub; } if (estDed(l) && l.val > 0) l.val = -l.val; });
   if (!S.f.ded) { S.f.ded = {}; const v = dedCour(); if (Object.values(v).some(x => +x)) S.f.ded[S.f.annee] = v; Object.assign(S.f, { chargesNC: 0, reducNC: 0, chargesFR: 0, reducFR: 0 }); }
   start();
 };
@@ -666,9 +666,11 @@ function marque() {
   for (const k of ['cosp', 'ircv']) { const e = $('fCom_' + k); if (e) e.classList.toggle('manq', com && !S.prof[k]); }
   $('sAlert').innerHTML = manque ? `<div class="alert"><b>À remplir à la main : COSP et IRCV</b>L'abrégé ne donne pas leur formule (calcul « complexe », renvoi au SIASG). Demande les montants au SIASG ou prends-les sur le bulletin d'un collègue déjà sur place. Tant qu'ils sont à 0, le net ${esc(T[S.prof.terr].nom)} et les barres des collectivités sont sous-estimés.</div>` : '';
 }
+// Lignes toujours déduites (abattement indemnitaire, rub. 1280) : saisies en positif ou en négatif, elles comptent en moins.
+const estDed = l => l.ded || l.rub === '1280' || /abattement/i.test(l.lib || '');
 function drawLignes() {
   $('tLignes').innerHTML = S.prof.lignes.map((l, i) => `<tr>
-<td><input data-i="${i}" data-k="lib" value="${esc(l.lib)}" aria-label="Libellé" style="min-width:13em">${l.rub ? `<small class="rub">Rubrique ${esc(l.rub)} du bulletin</small>` : ''}</td>
+<td><input data-i="${i}" data-k="lib" value="${esc(l.lib)}" aria-label="Libellé" style="min-width:13em">${l.rub ? `<small class="rub">Rubrique ${esc(l.rub)} du bulletin${estDed(l) ? ' · toujours déduit' : ''}</small>` : ''}</td>
 <td><select data-i="${i}" data-k="mode" aria-label="Type" style="min-width:5.5em"><option value="fixe"${l.mode === 'fixe' ? ' selected' : ''}>€</option><option value="pct"${l.mode === 'pct' ? ' selected' : ''}>% SB</option></select></td>
 <td><input data-i="${i}" data-k="val" type="number" step="any" inputmode="decimal" value="${esc(l.val)}" style="width:6.5em" aria-label="Valeur"></td>
 ${['imp', 'pension', 'horsCom', 'sansCsg'].map(k => `<td><input type="checkbox" data-i="${i}" data-k="${k}"${l[k] ? ' checked' : ''} aria-label="${k}"></td>`).join('')}
@@ -677,7 +679,9 @@ ${['imp', 'pension', 'horsCom', 'sansCsg'].map(k => `<td><input type="checkbox" 
 $('tLignes').addEventListener('input', e => {
   const t = e.target, i = t.dataset.i; if (i == null) return;
   const l = S.prof.lignes[i], k = t.dataset.k;
-  l[k] = t.type === 'checkbox' ? t.checked : k === 'val' ? +t.value : t.value; calcSolde();
+  l[k] = t.type === 'checkbox' ? t.checked : k === 'val' ? +t.value : t.value;
+  if (estDed(l) && l.val > 0) { l.val = -l.val; if (k === 'val') t.addEventListener('blur', () => { t.value = l.val; }, { once: true }); else drawLignes(); }
+  calcSolde();
 });
 $('tLignes').addEventListener('click', e => { const i = e.target.dataset.del; if (i != null) { S.prof.lignes.splice(i, 1); drawLignes(); calcSolde(); } });
 $('addLigne').onclick = () => { S.prof.lignes.push({ lib: 'Nouvelle indemnité', mode: 'fixe', val: 0, imp: true }); drawLignes(); calcSolde(); };
