@@ -116,9 +116,16 @@ small.rub{display:block;font-size:12px;color:var(--mute);margin-top:2px}#tLignes
 <div id="sAlert"></div>
 <div class="panel">
 <h3 style="margin-top:0">Profil</h3>
+<label class="chk" style="margin-bottom:10px"><input type="checkbox" id="chgSal"> Mon salaire change en cours d'année (mutation, avancement…)</label>
 <div class="fields" id="fProf"></div>
 <div class="fields" id="fCom" style="margin-top:10px"></div>
 <p class="note" id="comNote"></p>
+</div>
+<div class="panel" id="pP2" hidden>
+<h3 style="margin-top:0">Salaire après le changement (période 2)</h3>
+<div class="fields" id="fP2"></div>
+<div class="kpis" id="p2Kpis"></div>
+<p class="note">Mêmes indemnités que la période 1 (celles marquées « Hors COM » tombent en collectivité d'outre-mer). En COM, les COSP et IRCV saisis plus haut sont repris.</p>
 </div>
 <details id="dLignes"><summary><h3 style="margin:0">Indemnités mensuelles (hors solde de base, NBI, MAJDOM et indexation, ajoutées automatiquement)</h3></summary>
 <div class="scroll"><table class="edit stack"><thead><tr><th>Libellé</th><th>Type</th><th class="n">Valeur</th><th>Impos.</th><th>Pension</th><th>Hors COM</th><th>Sans CSG</th><th></th></tr></thead><tbody id="tLignes"></tbody></table></div>
@@ -135,7 +142,7 @@ small.rub{display:block;font-size:12px;color:var(--mute);margin-top:2px}#tLignes
 <div class="bars" id="sBars"></div>
 <h3>Détail du mois</h3>
 <table><thead><tr><th>Ligne</th><th class="n">Montant</th></tr></thead><tbody id="sDet"></tbody></table>
-<div class="row"><button class="b" id="toA">Utiliser comme salaire de la période 1 (impôt)</button><button class="b g" id="toB">… de la période 2</button></div>
+<div class="row"><button class="b" id="toA">Utiliser comme salaire de la période 1 (impôt)</button><button class="b g" id="toB">Utiliser comme salaire de la période 2 (impôt)</button></div>
 <p class="note" id="toMsg"></p>
 </div>
 </div>
@@ -653,7 +660,7 @@ function drawProf() {
     ['pas', 'Taux de prélèvement à la source (%) · rub. /5T0, colonne Taux', 'number'],
     ['autres', 'Autres retenues après PAS (€) · ex. rub. 7020 appel de charges', 'number'],
   ], k => { if (k === 'terr') drawCom(); calcSolde(); });
-  drawCom();
+  drawCom(); drawP2();
 }
 function drawCom() {
   const com = T[S.prof.terr].kind === 'COM';
@@ -689,6 +696,7 @@ $('resetProf').onclick = () => { S.prof = def().prof; drawProf(); drawLignes(); 
 
 function calcSolde() {
   const s = solde(S.prof);
+  calcP2();
   $('sTerr').textContent = s.terr.nom;
   $('sNet').textContent = eur(s.net, 2);
   $('hSolde').textContent = s.brut ? eur(s.net) + ' / mois' : '';
@@ -703,10 +711,30 @@ function calcSolde() {
   $('sBars').innerHTML = comp.map(([k, v]) => `<div class="bar${k === S.prof.terr ? ' on' : ''}"><span>${esc(T[k].nom.replace('Nouvelle-Calédonie', 'NC'))}</span><i style="width:${(v / mx * 100).toFixed(1)}%"></i><span>${eur(v)}</span></div>`).join('');
   save();
 }
+const LOGOPTS = v => [['aucun', 'Aucune'], ['taux', '10 % (logement meublé État)'], ['fixe', 'Montant fixe']].map(([a, b]) => `<option value="${a}"${a === v ? ' selected' : ''}>${b}</option>`).join('');
+const prof2 = () => { const q = S.prof.p2 || {}; return { ...S.prof, terr: q.terr || S.prof.terr, sb: +q.sb || 0, nbi: +q.nbi || 0, logement: q.logement || 'aucun', logFixe: +q.logFixe || 0 }; };
+function drawP2() {
+  const on = !!S.prof.chg; $('chgSal').checked = on; $('pP2').hidden = !on; if (!on) return;
+  S.prof.p2 ||= { terr: S.prof.terr, date: S.f.changement || '', sb: S.prof.sb, nbi: S.prof.nbi, logement: S.prof.logement, logFixe: S.prof.logFixe };
+  fields($('fP2'), S.prof.p2, [
+    ['date', 'Date du changement', 'date'], ['terr', 'Territoire après le changement', 'sel', v => terrOpts(ALL, v)],
+    ['sb', 'Nouvelle solde de base (€/mois) · rub. 1010', 'number'], ['nbi', 'Nouvelle NBI (€/mois) · rub. 1057', 'number'],
+    ['logement', 'Retenue logement', 'sel', LOGOPTS], ['logFixe', 'Montant logement fixe (€)', 'number'],
+  ], calcP2);
+  calcP2();
+}
+function calcP2() {
+  if (!S.prof.chg) return;
+  const s = solde(prof2());
+  $('p2Kpis').innerHTML = [['Net versé', s.net], ['Net avant impôt', s.avantPas], ['Net imposable', s.imposable]].map(([a, b]) => `<div>${a}<b>${eur(b, 2)}</b></div>`).join('');
+  save();
+}
+$('chgSal').addEventListener('change', e => { S.prof.chg = e.target.checked; drawP2(); save(); });
 const toImp = w => () => {
-  const s = solde(S.prof);
+  const s = w === 'B' && S.prof.chg ? solde(prof2()) : solde(S.prof);
+  if (w === 'B' && S.prof.chg && S.prof.p2.date) S.f.changement = S.prof.p2.date;
   if (w === 'A') { S.f.salA = s.imposable; S.f.terrA = FISC.includes(S.prof.terr) ? S.prof.terr : S.f.terrA; }
-  else { S.f.salB = s.imposable; S.f.terrB = FISC.includes(S.prof.terr) ? S.prof.terr : S.f.terrB; }
+  else { const k = S.prof.chg ? prof2().terr : S.prof.terr; S.f.salB = s.imposable; S.f.terrB = FISC.includes(k) ? k : S.f.terrB; }
   $('toMsg').textContent = `Net imposable de ${eur(s.imposable, 2)} reporté en période ${w === 'A' ? 1 : 2} de l'onglet Impôt.`;
   drawImp(); calcImp();
 };
