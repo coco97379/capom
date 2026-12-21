@@ -77,7 +77,7 @@ details{margin-top:14px}summary{cursor:pointer;font-weight:600;min-height:44px;d
 .edit.stack td{padding:0!important;display:block}.edit.stack td::before{float:none;display:block;width:auto;margin:0 0 2px;font-size:12px}
 .edit.stack td:first-child{grid-column:1/-1}.edit.stack td:first-child::before{display:none}
 #tLignes td:nth-child(2),#tLignes td:nth-child(3){grid-column:span 2}
-#tLignes td:last-child{grid-column:1/-1;text-align:right}#tLignes td:last-child button,#tPrimes td:last-child button{min-height:32px}
+small.rub{display:block;font-size:12px;color:var(--mute);margin-top:2px}#tLignes td:last-child{grid-column:1/-1;text-align:right}#tLignes td:last-child button,#tPrimes td:last-child button{min-height:32px}
 #tPrimes td:nth-child(2),#tPrimes td:nth-child(3),#tPrimes td:nth-child(4),#tPrimes td:nth-child(5){grid-column:span 2}#tPrimes td:nth-child(6){grid-column:span 3}#tPrimes td:last-child{align-self:end;text-align:right}.stack td{padding-inline-start:7em}.stack td::before{width:6.5em;margin-inline-start:-7em}table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--mute)}.stack td:empty{display:none}.bar{grid-template-columns:minmax(0,9em) minmax(0,1fr) 5.5em}}
 @media(prefers-reduced-motion:no-preference){.bar i{transition:width .2s}}
 </style>
@@ -579,18 +579,18 @@ const P0 = JSON.parse(JSON.stringify(P, (k, v) => v === Infinity ? 'inf' : v));
 const revive = o => JSON.parse(JSON.stringify(o), (k, v) => v === 'inf' ? Infinity : v);
 
 const LIGNES0 = [
-  { lib: 'Ind. sujétion spéciale police (ISSP)', mode: 'pct', val: 28.5, imp: true, pension: true },
-  { lib: 'Abattement indemnitaire', mode: 'fixe', val: -23.17, imp: true },
-  { lib: 'Alloc. mission judiciaire (AMJ)', mode: 'fixe', val: 176.22, imp: true },
-  { lib: 'Majoration AMJGEND', mode: 'fixe', val: 28.78, imp: true },
-  { lib: 'Ind. entretien retouche (IERR)', mode: 'fixe', val: 17.33, imp: false, sansCsg: true },
-  { lib: 'Ind. compensatrice hausse CSG', mode: 'fixe', val: 31.84, imp: true },
-  { lib: 'PSC prévoyance', mode: 'fixe', val: 7, imp: true },
-  { lib: 'Comp. ind. état militaire', mode: 'fixe', val: 106.25, imp: true },
-  { lib: 'Indemnité état militaire', mode: 'fixe', val: 107.5, imp: false },
-  { lib: 'Prime OPJ', mode: 'fixe', val: 125, imp: true },
-  { lib: '3PM balise 1', mode: 'pct', val: 5, imp: true },
-  { lib: 'Prime voie publique', mode: 'fixe', val: 100, imp: true },
+  { rub: '1300', lib: 'Ind. sujétion spéciale police (ISSP)', mode: 'pct', val: 28.5, imp: true, pension: true },
+  { rub: '1280', lib: 'Abattement indemnitaire', mode: 'fixe', val: -23.17, imp: true },
+  { rub: '1330', lib: 'Alloc. mission judiciaire (AMJ)', mode: 'fixe', val: 176.22, imp: true },
+  { rub: '1335', lib: 'Majoration AMJGEND', mode: 'fixe', val: 28.78, imp: true },
+  { rub: '1350', lib: 'Ind. entretien retouche (IERR)', mode: 'fixe', val: 17.33, imp: false, sansCsg: true },
+  { rub: '2660', lib: 'Ind. compensatrice hausse CSG', mode: 'fixe', val: 31.84, imp: true },
+  { rub: '2702', lib: 'PSC prévoyance', mode: 'fixe', val: 7, imp: true },
+  { rub: '2827', lib: 'Comp. ind. état militaire', mode: 'fixe', val: 106.25, imp: true },
+  { rub: '2830', lib: 'Indemnité état militaire', mode: 'fixe', val: 107.5, imp: false },
+  { rub: '2840', lib: 'Prime OPJ', mode: 'fixe', val: 125, imp: true },
+  { rub: '2857', lib: '3PM balise 1', mode: 'pct', val: 5, imp: true },
+  { rub: '2910', lib: 'Prime voie publique', mode: 'fixe', val: 100, imp: true },
 ];
 const def = () => ({
   tab: 'solde',
@@ -607,6 +607,7 @@ const boot = d => {
   if (S.p) Object.assign(P, revive(S.p));
   if (S.f.fin === undefined) Object.assign(S.f, { fin: '2030-09-16', terrC: 'metro', salC: 0 });
   if (S.mv.ancSejourMois === undefined) S.mv.ancSejourMois = 36;
+  S.prof.lignes.forEach(l => { if (!l.rub) { const m = LIGNES0.find(x => x.lib === l.lib); if (m) l.rub = m.rub; } });
   if (!S.f.ded) { S.f.ded = {}; const v = dedCour(); if (Object.values(v).some(x => +x)) S.f.ded[S.f.annee] = v; Object.assign(S.f, { chargesNC: 0, reducNC: 0, chargesFR: 0, reducFR: 0 }); }
   start();
 };
@@ -646,17 +647,17 @@ function tab(t) {
 function drawProf() {
   fields($('fProf'), S.prof, [
     ['terr', 'Territoire d\'affectation', 'sel', v => terrOpts(ALL, v)],
-    ['sb', 'Solde de base (€/mois)', 'number'], ['nbi', 'NBI (€/mois)', 'number'],
-    ['logement', 'Retenue logement', 'sel', v => [['aucun', 'Aucune'], ['taux', '10 % (logement meublé État)'], ['fixe', 'Montant fixe']].map(([a, b]) => `<option value="${a}"${a === v ? ' selected' : ''}>${b}</option>`).join('')],
-    ['logFixe', 'Montant logement fixe (€)', 'number'],
-    ['pas', 'Taux de prélèvement à la source (%)', 'number'],
-    ['autres', 'Autres retenues après PAS (€)', 'number'],
+    ['sb', 'Solde de base (€/mois) · rub. 1010', 'number'], ['nbi', 'NBI (€/mois) · rub. 1057', 'number'],
+    ['logement', 'Retenue logement · rub. 7015 en DOM', 'sel', v => [['aucun', 'Aucune'], ['taux', '10 % (logement meublé État)'], ['fixe', 'Montant fixe']].map(([a, b]) => `<option value="${a}"${a === v ? ' selected' : ''}>${b}</option>`).join('')],
+    ['logFixe', 'Montant logement fixe (€) · rub. 7015', 'number'],
+    ['pas', 'Taux de prélèvement à la source (%) · rub. /5T0, colonne Taux', 'number'],
+    ['autres', 'Autres retenues après PAS (€) · ex. rub. 7020 appel de charges', 'number'],
   ], k => { if (k === 'terr') drawCom(); calcSolde(); });
   drawCom();
 }
 function drawCom() {
   const com = T[S.prof.terr].kind === 'COM';
-  fields($('fCom'), S.prof, com ? [['cosp', 'COSP (€/mois, hors index)', 'number'], ['ircv', 'IRCV (€/mois, hors index)', 'number'], ['sufa', 'Supplément familial (€)', 'number']] : [['sufa', 'Supplément familial (€)', 'number']], () => { marque(); calcSolde(); });
+  fields($('fCom'), S.prof, com ? [['cosp', 'COSP (€/mois, hors index) · ligne « COMP SPEC SOLDE »', 'number'], ['ircv', 'IRCV (€/mois, hors index) · ligne « IND RESIDENCE CHERTE VIE »', 'number'], ['sufa', 'Supplément familial de solde (SUFA, €)', 'number']] : [['sufa', 'Supplément familial de solde (SUFA, €)', 'number']], () => { marque(); calcSolde(); });
   marque();
   $('comNote').textContent = com ? 'COSP et IRCV : pas de formule dans l\'abrégé, saisis-les depuis un bulletin du territoire si tu en as un. Laissés à 0, le net est une estimation basse.' : '';
 }
@@ -667,7 +668,7 @@ function marque() {
 }
 function drawLignes() {
   $('tLignes').innerHTML = S.prof.lignes.map((l, i) => `<tr>
-<td><input data-i="${i}" data-k="lib" value="${esc(l.lib)}" aria-label="Libellé" style="min-width:13em"></td>
+<td><input data-i="${i}" data-k="lib" value="${esc(l.lib)}" aria-label="Libellé" style="min-width:13em">${l.rub ? `<small class="rub">Rubrique ${esc(l.rub)} du bulletin</small>` : ''}</td>
 <td><select data-i="${i}" data-k="mode" aria-label="Type" style="min-width:5.5em"><option value="fixe"${l.mode === 'fixe' ? ' selected' : ''}>€</option><option value="pct"${l.mode === 'pct' ? ' selected' : ''}>% SB</option></select></td>
 <td><input data-i="${i}" data-k="val" type="number" step="any" inputmode="decimal" value="${esc(l.val)}" style="width:6.5em" aria-label="Valeur"></td>
 ${['imp', 'pension', 'horsCom', 'sansCsg'].map(k => `<td><input type="checkbox" data-i="${i}" data-k="${k}"${l[k] ? ' checked' : ''} aria-label="${k}"></td>`).join('')}
@@ -716,7 +717,7 @@ function drawMv() {
     ['ancSejourMois', 'Séjour réglementaire quitté, si COM (mois)', 'number'], ['ancAvance', '2e fraction ELOI déjà avancée (COM quittée)', 'chk'],
     ['nouv', 'Nouvelle affectation', 'sel', v => terrOpts(ALL, v)], ['nouvArr', 'Arrivée', 'date'],
     ['sejourMois', 'Séjour réglementaire (mois, 36 en NC)', 'number'], ['prolongJours', 'Prolongation au-delà du séjour réglementaire (jours)', 'number'],
-    ['sb', 'Solde de base à la date de mutation (€)', 'number'], ['nbi', 'NBI à la date de mutation (€)', 'number'],
+    ['sb', 'Solde de base à la date de mutation (€) · rub. 1010', 'number'], ['nbi', 'NBI à la date de mutation (€) · rub. 1057', 'number'],
     ['conj', 'Marié ou pacsé', 'chk'], ['enf', 'Enfants à charge', 'number'],
     ['rangDom', 'Rang du séjour DOM (1 ou 2)', 'number'], ['avanceEloi', 'Avance ELOI à mi-séjour', 'chk'],
   ], calcPrimes);
