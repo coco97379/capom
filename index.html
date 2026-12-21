@@ -157,7 +157,8 @@ summary h3::after{content:" — cliquer pour déplier";font-size:12px;font-weigh
 <div class="bars" id="sBars"></div>
 <h3>Détail du mois</h3>
 <table><thead><tr><th>Ligne</th><th class="n">Montant</th></tr></thead><tbody id="sDet"></tbody></table>
-<div class="row"><button class="b" id="toA">Utiliser comme salaire de la période 1 (impôt)</button><button class="b g" id="toB">Utiliser comme salaire de la période 2 (impôt)</button></div>
+<div class="row"><button class="b" id="toAll" style="background:#E63946;border-color:#E63946;color:#fff">Envoyer au calculateur d'impôt</button></div>
+<div class="row"><button class="b g" id="toA">Utiliser comme salaire de la période 1 (impôt)</button><button class="b g" id="toB">Utiliser comme salaire de la période 2 (impôt)</button></div>
 <p class="note" id="toMsg"></p>
 </div>
 </div>
@@ -784,6 +785,19 @@ const toImp = w => () => {
   else { const k = S.prof.chg ? prof2().terr : S.prof.terr; S.f.salB = s.imposable; S.f.terrB = FISC.includes(k) ? k : S.f.terrB; }
   $('toMsg').textContent = `Net imposable de ${eur(s.imposable, 2)} reporté en période ${w === 'A' ? 1 : 2} de l'onglet Impôt.`;
   drawImp(); calcImp();
+};
+$('toAll').onclick = () => {
+  const s1 = solde(S.prof), k1 = S.prof.terr, fr = d => d.split('-').reverse().join('/');
+  S.f.salA = s1.imposable; if (FISC.includes(k1)) S.f.terrA = k1;
+  let msg = `Salaire 1 (${T[k1].nom}) : ${eur(s1.imposable, 2)} net imposable par mois`;
+  if (S.prof.chg) {
+    const q = prof2(), s2 = solde(q);
+    S.f.salB = s2.imposable; if (FISC.includes(q.terr)) S.f.terrB = q.terr;
+    if (S.prof.p2.date) { S.f.changement = S.prof.p2.date; S.f.annee = +S.prof.p2.date.slice(0, 4); }
+    msg += `, puis salaire 2 (${T[q.terr].nom}) : ${eur(s2.imposable, 2)} à partir du ${S.prof.p2.date ? fr(S.prof.p2.date) : '(date à remplir)'}`;
+  } else { S.f.terrB = ''; S.f.changement = ''; S.f.salB = 0; msg += ' sur toute l\'année'; }
+  $('toMsg').textContent = msg + '. Envoyé dans l\'onglet Impôt.';
+  drawImp(); calcImp(); save();
 };
 $('toA').onclick = toImp('A'); $('toB').onclick = toImp('B');
 
