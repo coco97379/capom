@@ -1,0 +1,883 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>CapOM</title>
+<meta name="description" content="CapOM : calculateur de solde gendarmerie outre-mer, primes d'affectation et impôt France / Nouvelle-Calédonie / Polynésie.">
+<meta name="theme-color" content="#111418">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="CapOM">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' rx='22' fill='%2313315C'/><circle cx='36' cy='50' r='24' fill='none' stroke='%23F2F4F7' stroke-width='6'/><polygon points='36,14 42,50 30,50' fill='%23E63946'/><polygon points='36,86 42,50 30,50' fill='%23F2F4F7'/><circle cx='36' cy='50' r='3.5' fill='%2313315C'/><text x='77' y='62' text-anchor='middle' font-family='Helvetica, Arial, sans-serif' font-weight='800' font-size='34' fill='%23F2F4F7'>M</text></svg>">
+<link rel="apple-touch-icon" href="icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#16191c);--panel:light-dark(#d5dbe0,#22272c);--ink:light-dark(#0b0d0f,#eef1f3);--mute:light-dark(#4a5560,#9aa6b1);--line:light-dark(#b9c2ca,#353c43);--red:#e8251a;--field:light-dark(#ffffff,#1b1f23)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3,.big{font-family:"Inter Tight",Inter,sans-serif;font-weight:700;line-height:1.05;margin:0}
+h1{font-size:clamp(26px,4vw,40px)}h2{font-size:22px;margin:28px 0 10px}h3{font-size:17px;margin:18px 0 8px}
+header{background:#111418;color:#fff;padding:22px 16px 0}
+.wrap{max-width:1240px;margin:0 auto;padding:0 16px}
+header p{color:#b8c2cc;margin:6px 0 16px;max-width:70ch}
+nav{display:flex;gap:4px;overflow-x:auto}
+nav button{background:none;color:#c9d1d8;border:0;border-bottom:4px solid transparent;padding:12px 16px;font:600 16px Inter,sans-serif;cursor:pointer;min-height:44px;flex:none}
+nav button[aria-selected=true]{color:#fff;border-color:var(--red)}
+main{padding:20px 0 60px}
+.grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.25fr);gap:20px;align-items:start}
+@media(max-width:860px){.grid{grid-template-columns:minmax(0,1fr)}.grid>.read{order:-1}}
+.panel{background:var(--panel);padding:18px;border-radius:4px}
+.fields{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:10px 14px}
+label{display:flex;flex-direction:column;gap:4px;font-size:14px;color:var(--mute);font-weight:500}
+label.chk{flex-direction:row;align-items:center;gap:8px;color:var(--ink)}
+input,select{font:16px Inter,sans-serif;padding:9px 10px;border:1px solid var(--line);border-radius:3px;background:var(--field);color:var(--ink);min-height:44px;width:100%}
+input[type=checkbox]{width:22px;min-height:22px;height:22px;accent-color:var(--red)}
+input:focus-visible,select:focus-visible,button:focus-visible{outline:3px solid var(--red);outline-offset:1px}
+button.b{font:600 15px Inter,sans-serif;padding:10px 14px;min-height:44px;border-radius:3px;border:1px solid var(--ink);background:var(--ink);color:var(--bg);cursor:pointer}
+button.g{background:none;color:var(--ink)}
+button.x{background:none;border:0;color:var(--mute);font-size:20px;cursor:pointer;min-height:44px;min-width:44px}
+.row{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.read{border-top:6px solid var(--red);padding-top:14px}
+.big{font-size:clamp(44px,7vw,72px);letter-spacing:-.02em}
+.sub{color:var(--mute);font-size:14px}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:12px;margin:16px 0}
+ul.mini{list-style:none;margin:8px 0 0;padding:0;font-size:14px;color:var(--mute)}ul.mini li{display:flex;justify-content:space-between;gap:10px;padding:2px 0}ul.mini span:last-child{font-variant-numeric:tabular-nums;white-space:nowrap}
+.kpis div{border-left:3px solid var(--line);padding-left:10px}.kpis b{display:block;font:700 22px "Inter Tight",sans-serif}
+table{width:100%;border-collapse:collapse;font-size:15px}
+th,td{text-align:left;padding:7px 6px;border-bottom:1px solid var(--line);vertical-align:middle}
+th{font-size:13px;color:var(--mute);font-weight:600}
+td.n,th.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+tr.tot td{font-weight:700;border-top:2px solid var(--ink)}
+.edit td input,.edit td select{min-height:40px;padding:6px 8px}
+.bars{display:grid;gap:6px;margin-top:8px}
+.bar{display:grid;grid-template-columns:minmax(0,13em) minmax(0,1fr) 6.5em;gap:10px;align-items:center;font-size:14px}
+.bar i{display:block;height:16px;background:var(--line)}.bar.on i{background:var(--red)}.bar.on{font-weight:600}
+.bar span:last-child{text-align:right;font-variant-numeric:tabular-nums}
+.note{font-size:14px;color:var(--mute);margin-top:10px}
+.alert{background:#e8251a;color:#fff;padding:12px 14px;border-radius:4px;margin:0 0 14px;font-size:15px}.alert b{display:block;font-size:16px;margin-bottom:2px}
+input.manq{border:2px solid #e8251a;background:light-dark(#fdecea,#3a1513)}
+.recu{display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:14px}.an{background:var(--panel);padding:14px 16px;border-radius:4px}.an h3{margin:0 0 6px;display:flex;justify-content:space-between;gap:10px}.an h3 span{color:var(--red)}.an .mini{color:var(--ink)}.an .mini li{display:grid;grid-template-columns:minmax(0,1fr) auto}.an .mini li span:first-child{overflow-wrap:anywhere}.an li.t{border-top:1px solid var(--line);margin-top:4px;padding-top:6px;font-weight:600}
+.brand{display:flex;gap:14px;align-items:center}.logo{width:60px;height:60px;flex:none}.wm{color:#F2F4F7;font-weight:800;font-size:clamp(32px,5vw,44px);letter-spacing:-.01em;font-family:"Inter Tight",Helvetica,Arial,sans-serif}.wm u{text-decoration:none;position:relative}.wm u::after{content:"";position:absolute;left:2%;right:4%;bottom:-6px;height:5px;border-radius:3px;background:#E63946}.wm span{color:#E63946}.tag{color:#9aa3ad;font-size:16px;font-style:italic;margin-top:10px}
+.top{display:flex;gap:12px;align-items:flex-start;justify-content:space-between}.rz{background:none;border:1px solid #6b747c;color:#fff;font:600 15px Inter,sans-serif;padding:8px 14px;min-height:40px;border-radius:3px;cursor:pointer;align-self:center;flex:none}
+.rzbox{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:12px 0 16px;color:#fff}.rzbox span{flex:1 1 260px}.rzbox .b{background:#e8251a;border-color:#e8251a;color:#fff}.rzbox .b.g{background:none;border-color:#9aa6b1}
+.tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:14px;margin:14px 0}
+.tile{display:flex;flex-direction:column;align-items:flex-start;gap:6px;text-align:left;background:var(--panel);color:var(--ink);border:0;border-top:6px solid #E63946;border-radius:6px;padding:18px;min-height:170px;cursor:pointer;font:inherit}
+.tile:hover{filter:brightness(.97)}.tile.pa{border-top-color:var(--line)}
+.tt{font:700 21px "Inter Tight",Inter,sans-serif}.tv{font:700 32px "Inter Tight",Inter,sans-serif;color:#E63946}.tv:empty{display:none}.td{font-size:15px;color:var(--mute)}
+.warn{border-left:4px solid var(--red);padding:8px 12px;background:var(--panel);font-size:14px;margin:12px 0}
+details{margin-top:14px}summary{cursor:pointer;font-weight:600;min-height:44px;display:flex;align-items:center}
+[hidden]{display:none!important}
+.scroll{overflow-x:auto}
+@media(max-width:600px){.panel{padding:14px}.edit td input,.edit td select{width:100%!important;min-width:0!important}.edit.stack tr{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px 8px;border-bottom:1px solid var(--line);padding-block:12px}
+.edit.stack td{padding:0!important;display:block}.edit.stack td::before{float:none;display:block;width:auto;margin:0 0 2px;font-size:12px}
+.edit.stack td:first-child{grid-column:1/-1}.edit.stack td:first-child::before{display:none}
+#tLignes td:nth-child(2),#tLignes td:nth-child(3){grid-column:span 2}
+#tLignes td:last-child{grid-column:1/-1;text-align:right}#tLignes td:last-child button,#tPrimes td:last-child button{min-height:32px}
+#tPrimes td:nth-child(2),#tPrimes td:nth-child(3),#tPrimes td:nth-child(4),#tPrimes td:nth-child(5){grid-column:span 2}#tPrimes td:nth-child(6){grid-column:span 3}#tPrimes td:last-child{align-self:end;text-align:right}.stack td{padding-inline-start:7em}.stack td::before{width:6.5em;margin-inline-start:-7em}table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--mute)}.stack td:empty{display:none}.bar{grid-template-columns:minmax(0,9em) minmax(0,1fr) 5.5em}}
+@media(prefers-reduced-motion:no-preference){.bar i{transition:width .2s}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+<header><div class="wrap">
+<div class="top"><div class="brand"><svg class="logo" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><rect width="100" height="100" rx="22" fill="#13315C"/><circle cx="36" cy="50" r="24" fill="none" stroke="#F2F4F7" stroke-width="6"/><polygon points="36,14 42,50 30,50" fill="#E63946"/><polygon points="36,86 42,50 30,50" fill="#F2F4F7"/><circle cx="36" cy="50" r="3.5" fill="#13315C"/><text x="77" y="62" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-weight="800" font-size="34" fill="#F2F4F7">M</text></svg><div><h1 class="wm"><u>Cap</u><span>OM</span></h1><div class="tag">Solde, primes et impôt</div></div></div><button id="rz" class="rz">Réinitialiser</button></div>
+<p>Gendarmerie : net mensuel selon le territoire, primes d'affectation, impôt d'une année partagée entre la France et la Nouvelle-Calédonie. Estimation, à vérifier sur bulletin et auprès des services fiscaux.</p>
+<div id="rzBox" class="rzbox" hidden><span>Effacer toutes les cases et repartir de zéro ? Les barèmes de l'onglet Paramètres sont gardés.</span>
+<button class="b" id="rzVide">Tout effacer</button><button class="b g" id="rzEx">Remettre l'exemple</button><button class="b g" id="rzNon">Annuler</button></div>
+<nav role="tablist">
+<button role="tab" data-t="accueil">Accueil</button>
+<button role="tab" data-t="solde">Solde mensuelle</button>
+<button role="tab" data-t="primes">Primes d'affectation</button>
+<button role="tab" data-t="impot">Impôt</button>
+<button role="tab" data-t="param">Paramètres</button>
+</nav>
+</div></header>
+<main class="wrap">
+
+<section id="accueil" role="tabpanel" hidden>
+<h2 style="margin-top:8px">Que veux-tu calculer ?</h2>
+<div class="tiles">
+<button class="tile" data-go="solde"><span class="tt">Solde mensuelle</span><span class="tv" id="hSolde"></span><span class="td">Net du mois selon le territoire, détail ligne par ligne, comparaison des outre-mer.</span></button>
+<button class="tile" data-go="primes"><span class="tt">Primes d'affectation</span><span class="tv" id="hPrimes"></span><span class="td">COMPINSDOM, INSDOM, ELOI, supplément, réinstallation : montant, date et calcul détaillé.</span></button>
+<button class="tile" data-go="impot"><span class="tt">Impôt</span><span class="tv" id="hImpot"></span><span class="td">Année partagée entre deux territoires, sommes perçues par année, projection sur quatre ans.</span></button>
+<button class="tile pa" data-go="param"><span class="tt">Paramètres</span><span class="td">Barèmes, taux et plafonds utilisés par les calculs, modifiables.</span></button>
+</div>
+<p class="note">Tes saisies restent sur cet appareil. Estimation non officielle, à vérifier sur bulletin de solde et auprès des services fiscaux.</p>
+</section>
+
+<section id="solde" role="tabpanel" hidden>
+<div class="grid">
+<div>
+<div id="sAlert"></div>
+<div class="panel">
+<h3 style="margin-top:0">Profil</h3>
+<div class="fields" id="fProf"></div>
+<div class="fields" id="fCom" style="margin-top:10px"></div>
+<p class="note" id="comNote"></p>
+</div>
+<details id="dLignes"><summary><h3 style="margin:0">Indemnités mensuelles (hors solde de base, NBI, MAJDOM et indexation, ajoutées automatiquement)</h3></summary>
+<div class="scroll"><table class="edit stack"><thead><tr><th>Libellé</th><th>Type</th><th class="n">Valeur</th><th>Impos.</th><th>Pension</th><th>Hors COM</th><th>Sans CSG</th><th></th></tr></thead><tbody id="tLignes"></tbody></table></div>
+<div class="row"><button class="b g" id="addLigne">Ajouter une ligne</button><button class="b g" id="resetProf">Revenir au bulletin de novembre 2026</button></div>
+<p class="note">« % SB » : pourcentage de la solde de base (ISSP 28,5 %, 3PM 5 %). « Hors COM » : non versée en Nouvelle-Calédonie, Polynésie, Wallis, SPM, Mayotte. « Sans CSG » : exclue de l'assiette CSG (IERR).</p>
+</details>
+</div>
+<div class="read">
+<div class="sub" id="sTerr"></div>
+<div class="big" id="sNet"></div>
+<div class="sub">net versé par mois, après prélèvement à la source</div>
+<div class="kpis" id="sKpis"></div>
+<h3>Même profil, net avant impôt selon le territoire</h3>
+<div class="bars" id="sBars"></div>
+<h3>Détail du mois</h3>
+<table><thead><tr><th>Ligne</th><th class="n">Montant</th></tr></thead><tbody id="sDet"></tbody></table>
+<div class="row"><button class="b" id="toA">Utiliser comme salaire de la période 1 (impôt)</button><button class="b g" id="toB">… de la période 2</button></div>
+<p class="note" id="toMsg"></p>
+</div>
+</div>
+</section>
+
+<section id="primes" role="tabpanel" hidden>
+<div class="grid">
+<div class="panel">
+<div class="alert"><b>À compléter ou confirmer à la main</b>Date d'arrivée dans l'affectation quittée : vérifie-la, elle fixe la COMPINSDOM. Date de versement et paie (ancienne ou nouvelle affectation) de la COMPINSDOM et de la 1re fraction de l'ELOI : à demander au SIASG, elles changent le pays qui impose la prime. Modifiables dans l'onglet Impôt.</div>
+<h3 style="margin-top:0">Mutation</h3>
+<div class="fields" id="fMv"></div>
+<p class="note">En quittant une COM : 2e fraction de l'ELOI et supplément pour les jours au-delà du séjour réglementaire. La durée de séjour fixe l'ELOI (DR, limitée à 4 ans). Les dates de versement sont celles de l'abrégé, modifiables dans l'onglet Impôt.</p>
+</div>
+<div class="read">
+<div class="sub">total des primes, net de retenues sociales</div>
+<div class="big" id="pTot"></div>
+<div class="kpis" id="pKpis"></div>
+</div>
+</div>
+<h3>Primes prévues</h3>
+<table class="stack"><thead><tr><th>Prime</th><th>Versement estimé</th><th>Payée par</th><th class="n">Brut</th><th class="n">Retenues</th><th class="n">Net</th><th class="n">Net imposable</th></tr></thead><tbody id="pTab"></tbody></table>
+<div id="pExp"></div>
+<div class="row"><button class="b" id="toImpot">Envoyer ces primes dans l'onglet Impôt</button></div>
+<p class="note" id="pMsg"></p>
+<div class="warn">Retenues estimées : CSG et CRDS (9,53 %) pour une prime payée en France ou dans un DOM, CCS 2 % et RUAMM 1,25 % en Nouvelle-Calédonie. La 1re fraction de l'ELOI peut tomber sur la dernière paie de l'ancienne affectation, donc être imposée en France.</div>
+</section>
+
+<section id="impot" role="tabpanel" hidden>
+<div class="grid">
+<div>
+<div class="panel">
+<h3 style="margin-top:0">Année et territoires</h3>
+<div class="fields" id="fImp"></div>
+<p class="note">Salaires : net imposable mensuel (ligne « Net imposable » de l'onglet Solde). La période 2 commence à la date de changement.</p>
+</div>
+</div>
+<div class="read">
+<div class="sub" id="iYear"></div>
+<div class="big" id="iTot"></div>
+<div class="kpis" id="iKpis"></div>
+<div id="iDet"></div>
+</div>
+</div>
+<h3>Primes et revenus ponctuels (net imposable)</h3>
+<div class="scroll"><table class="edit stack"><thead><tr><th>Libellé</th><th class="n">Montant €</th><th>Date versement</th><th>Imposée</th><th>Étaler sur (mois, NC)</th><th>À partir du</th><th></th></tr></thead><tbody id="tPrimes"></tbody></table></div>
+<div class="row"><button class="b g" id="addPrime">Ajouter une prime</button></div>
+<p class="note">« Imposée : auto » suit la date de versement. L'étalement ne vaut qu'en Nouvelle-Calédonie (prorata des mois couverts dans chaque année). Laisser 0 pour tout déclarer l'année du versement.</p>
+<h2>Sommes perçues par année</h2>
+<p class="sub">Salaires nets avant impôt (onglet Solde, appliqué à chaque territoire) et primes nettes, sur la durée de l'affectation. Le salaire après le séjour reprend ton profil dans le territoire choisi.</p>
+<div class="kpis" id="iRecuTot"></div>
+<div class="recu" id="iRecu"></div>
+<h2>Sur quatre ans</h2>
+<p class="sub">Les années suivantes reprennent le salaire de la période 2 jusqu'à la fin du séjour, puis celui d'après le séjour (laissé à 0, il est estimé avec ton profil de l'onglet Solde dans le territoire choisi), et la part étalée des primes.</p>
+<div class="scroll"><table><thead><tr><th>Année</th><th class="n">Impôt France</th><th class="n">Impôt NC</th><th class="n">Total</th><th class="n">Total sans étalement</th></tr></thead><tbody id="iProj"></tbody></table></div>
+</section>
+
+<section id="param" role="tabpanel" hidden>
+<p>Barèmes, taux et plafonds utilisés partout. Ils viennent de l'abrégé de la solde outre-mer (janvier 2023), de ton bulletin de novembre 2026, du barème français des revenus 2025 et de la notice DSF des revenus 2025. Mets-les à jour quand un texte change.</p>
+<div class="row"><button class="b g" id="resetP">Remettre les valeurs d'origine</button></div>
+<div id="fP"></div>
+<details><summary>Points à vérifier</summary><ul>
+<li>COSP et IRCV en COM : l'abrégé ne donne pas de formule. À saisir depuis un bulletin réel ; à zéro, le net COM est sous-estimé.</li>
+<li>Indemnité compensatrice de hausse de CSG, ISSP et primes de fonction en COM : supposées maintenues, sauf case « Hors COM ».</li>
+<li>CCS déductible ou non du revenu imposable NC : non par défaut.</li>
+<li>COMPINSDOM : la Guyane paie-t-elle sur la dernière paie Guyane ou sur la première paie NC ? Cela change le pays qui l'impose.</li>
+<li>Étalement de la prime d'éloignement : accepté par la DSF pour l'ELOI ; non établi pour la COMPINSDOM.</li>
+<li>Réduction redistributive NC : 1 % du revenu net imposable, plafond 20 000 F, si revenu brut global inférieur à 6 100 000 F. Ce calcul retrouve à l'unité les six résultats du simulateur DSF 2025.</li>
+<li>Réfaction DOM l'année d'un départ vers la NC : supposée appliquée aux revenus de la période DOM.</li>
+<li>Barèmes 2026 et 2027 (France et NC) : reprennent les revenus 2025 tant qu'ils ne sont pas mis à jour ici.</li>
+</ul></details>
+</section>
+</main>
+
+<script>
+// Moteur de calcul : solde, primes d'affectation outre-mer, impôt France / Nouvelle-Calédonie.
+// Sources : abrégé de la solde outre-mer gendarmerie v1.4 (01/2023), bulletin de solde de Corentin (11/2026),
+// brief impôts NC 2027, notice DSF NC revenus 2025, simulateur DSF (calage).
+// Toutes les valeurs de P sont modifiables dans l'onglet Paramètres.
+
+const P = {
+  xpf: 119.332, // F CFP pour 1 €
+  // Cotisations métropole / DOM (bulletin 11/2026)
+  pensionTaux: 13.30, pensionNbiTaux: 11.10, rafpTaux: 5, rafpPlafond: 20,
+  csgAssiette: 98.25, csgDed: 6.8, csgNonDed: 2.4, crds: 0.5,
+  pscForfait: 9.23, pscSolid: 0.65, pscAutres: 0.50, pscEmployeur: 23.08, fondsPrev: 3.85,
+  majdom: 25, logementTaux: 10,
+  // Nouvelle-Calédonie
+  ccs: 2, ccsDeductible: false, ruammT1: 3.85, ruammT2: 1.25, ruammPlafondXpf: 513900,
+  // Polynésie, SPM, WF, Mayotte
+  pfSecu: 4.75, spmSecu: 2.45, wfSecu: 1.00, mayCs: 3.75,
+  cst: [[150000, .5], [250000, 3], [400000, 5], [700000, 9], [1000000, 11], [1250000, 15], [1500000, 18], [1750000, 21], [2000000, 24], [2500000, 26], [Infinity, 28]],
+  // Primes
+  depomEP: 45.73, depomConj: 25, depomEnf: 10,
+  insdomConj: 75, insdomEnf: 30, compConj: 0.097, compEnf: 0.042,
+  eloiConj: 10, eloiEnf: 5, eloiMaxJours: 1440,
+  reinst: { 1: 45, 2: 75, 4: 90 },
+  // Impôt NC (barème revenus 2025)
+  ncDed: 10, ncDedMax: 800000, ncAbat: 20,
+  ncBareme: [[1000000, 0], [1800000, 4], [3000000, 12], [4500000, 25], [Infinity, 40]],
+  ncRedTaux: 1, ncRedMax: 20000, ncRedSeuil: 6100000, ncMin: 5000, avMax: 275000,
+  // Impôt France (barème revenus 2025)
+  frFrais: 10, frFraisMin: 504, frFraisMax: 14426,
+  frBareme: [[11600, 0], [29579, 11], [84577, 30], [181917, 41], [Infinity, 45]],
+  decotePlafond: 897, decoteTaux: 45.25,
+};
+
+// Territoires. kind : FR = métropole, DOM, COM. idx = coef SB/NBI/ICM, idx2 = autres indemnités indexables.
+const T = {
+  metro:      { nom: 'Métropole', kind: 'FR', fisc: 'FR' },
+  guadeloupe: { nom: 'Guadeloupe', kind: 'DOM', ncomp: .375, insdom: 270, fisc: 'FR', ref: [30, 2450] },
+  martinique: { nom: 'Martinique', kind: 'DOM', ncomp: .375, insdom: 270, fisc: 'FR', ref: [30, 2450] },
+  guyane:     { nom: 'Guyane', kind: 'DOM', ncomp: .5, insdom: 360, fisc: 'FR', ref: [40, 4050] },
+  reunion:    { nom: 'La Réunion', kind: 'DOM', ncomp: .375, insdom: 270, idx: 1.138, fisc: 'FR', ref: [30, 2450] },
+  stbsm:      { nom: 'Saint-Barthélemy / Saint-Martin', kind: 'DOM', ncomp: .375, insdom: 270, noLogDom: true },
+  mayotte:    { nom: 'Mayotte', kind: 'COM', idx: 1.90, idx2: 1.90, n: 83, cot: 'may', fisc: 'FR', ref: [40, 4050] },
+  ncgn:       { nom: 'Nouvelle-Calédonie (Nouméa, Dumbéa, Mont-Dore, Païta)', kind: 'COM', idx: 1.71, idx2: 2.00, n: 75, cot: 'nc', fisc: 'NC' },
+  ncautres:   { nom: 'Nouvelle-Calédonie (autres communes)', kind: 'COM', idx: 1.92, idx2: 2.00, n: 75, cot: 'nc', fisc: 'NC' },
+  pfislv:     { nom: 'Polynésie (Îles sous le Vent)', kind: 'COM', idx: 1.81, idx2: 2.10, n: 75, cot: 'pf', fisc: 'PF' },
+  pfautres:   { nom: 'Polynésie (autres subdivisions)', kind: 'COM', idx: 2.05, idx2: 2.10, n: 75, cot: 'pf', fisc: 'PF' },
+  spm:        { nom: 'Saint-Pierre-et-Miquelon', kind: 'COM', idx: 1.60, idx2: 1.60, n: 60, cot: 'spm' },
+  wf:         { nom: 'Wallis-et-Futuna', kind: 'COM', idx: 2.00, idx2: 2.00, n: 130, cot: 'wf' },
+};
+
+const r2 = x => Math.round(x * 100) / 100;
+const bareme = (x, b) => { let t = 0, lo = 0; for (const [hi, r] of b) { if (x > lo) t += (Math.min(x, hi) - lo) * r / 100; lo = hi; } return t; };
+
+// ---------- SOLDE MENSUELLE ----------
+// prof : { sb, nbi, terr, lignes:[{lib, mode:'fixe'|'pct', val, imp:bool, pension:bool, horsCom:bool}],
+//          cosp, ircv, sufa, logement:'aucun'|'taux'|'fixe', logFixe, pas, autres }
+function solde(prof, p = P) {
+  const t = T[prof.terr] || T.metro, com = t.kind === 'COM', dom = t.kind === 'DOM';
+  const L = []; // {lib, montant, imp, cat}
+  const add = (lib, m, imp = true, extra = {}) => L.push({ lib, montant: r2(m), imp, ...extra });
+  add('Solde de base', prof.sb, true, { pension: true });
+  if (prof.nbi) add('NBI', prof.nbi);
+  for (const l of prof.lignes) {
+    if (com && l.horsCom) continue;
+    const m = l.mode === 'pct' ? prof.sb * l.val / 100 : +l.val;
+    add(l.lib, m, l.imp, { pension: l.pension, sansCsg: l.sansCsg });
+  }
+  if (dom) add('Majoration service OM (MAJDOM)', prof.sb * p.majdom / 100);
+  if (com) {
+    if (prof.cosp) add('Complément spécial de solde (COSP)', prof.cosp);
+    if (prof.ircv) add('Ind. résidence cherté de vie (IRCV)', prof.ircv);
+  }
+  if (prof.sufa) add('Supplément familial (SUFA)', prof.sufa);
+  // Indexation
+  let index = 0;
+  if (t.idx && dom) index = (prof.sb + (prof.nbi || 0) + (prof.sufa || 0) + prof.sb * p.majdom / 100) * (t.idx - 1);
+  if (com) index = (prof.sb + (prof.nbi || 0)) * (t.idx - 1) + ((prof.cosp || 0) + (prof.ircv || 0) + (prof.sufa || 0)) * (t.idx2 - 1);
+  if (index) add('Indexation rémunération OM', index);
+  const brut = r2(L.reduce((s, l) => s + l.montant, 0));
+  const nonImp = L.filter(l => !l.imp).reduce((s, l) => s + l.montant, 0);
+  const primes = brut - prof.sb - (prof.nbi || 0) - index;
+
+  // Cotisations
+  const C = []; // {lib, montant, ded:bool}
+  const cot = (lib, m, ded) => C.push({ lib, montant: r2(m), ded });
+  const basePension = L.filter(l => l.pension).reduce((s, l) => s + l.montant, 0);
+  cot('Cotisation pension', basePension * p.pensionTaux / 100, true);
+  if (prof.nbi) cot('Cotisation pension NBI', prof.nbi * p.pensionNbiTaux / 100, true);
+  cot('Retraite additionnelle (RAFP)', Math.min(primes, prof.sb * p.rafpPlafond / 100) * p.rafpTaux / 100, true);
+  if (prof.sb > 0) {
+    cot('PSC santé (part agent)', p.pscForfait + prof.sb * p.pscSolid / 100, true);
+    cot('PSC contributions additionnelles', p.pscAutres, false);
+    cot('Fonds de prévoyance militaire', p.fondsPrev, false);
+  }
+  if (!com) {
+    // Assiette : 98,25 % des éléments soumis + part employeur PSC. La CSG sur un élément non imposable n'est pas déductible.
+    const soumis = L.filter(l => !l.sansCsg), ni = soumis.filter(l => !l.imp).reduce((s, l) => s + l.montant, 0) * p.csgAssiette / 100;
+    const a = soumis.reduce((s, l) => s + l.montant, 0) * p.csgAssiette / 100 + (prof.sb > 0 ? p.pscEmployeur : 0);
+    cot('CSG déductible', (a - ni) * p.csgDed / 100, true);
+    cot('CSG non déductible', (a - ni) * p.csgNonDed / 100 + ni * (p.csgDed + p.csgNonDed) / 100, false);
+    cot('CRDS', a * p.crds / 100, false);
+  } else if (t.cot === 'nc') {
+    cot('Contribution calédonienne de solidarité (CCS)', brut * p.ccs / 100, p.ccsDeductible);
+    const plaf = p.ruammPlafondXpf / p.xpf;
+    cot('RUAMM', Math.min(brut, plaf) * p.ruammT1 / 100 + Math.max(0, brut - plaf) * p.ruammT2 / 100, true);
+  } else if (t.cot === 'pf') {
+    cot('Contribution de solidarité territoriale (CST)', bareme(brut * p.xpf, p.cst) / p.xpf, false);
+    cot('Retenue sécurité sociale', (prof.sb + (prof.nbi || 0)) * p.pfSecu / 100, true);
+  } else if (t.cot === 'spm') {
+    cot('Cotisation prévoyance SPM', (prof.sb + (prof.nbi || 0)) * p.spmSecu / 100, true);
+  } else if (t.cot === 'wf') {
+    cot('Retenue sécurité sociale', (prof.sb + (prof.nbi || 0)) * p.wfSecu / 100, true);
+  } else if (t.cot === 'may') {
+    cot('Contribution assurance maladie Mayotte', brut * p.mayCs / 100, true);
+  }
+  let log = 0;
+  if (prof.logement === 'taux' && !t.noLogDom) log = (com && prof.terr !== 'mayotte' ? prof.sb * (t.idx || 1) : prof.sb) * p.logementTaux / 100;
+  if (prof.logement === 'fixe') log = +prof.logFixe || 0;
+  if (log) cot('Retenue logement', log, false);
+
+  const totCot = r2(C.reduce((s, c) => s + c.montant, 0));
+  const ded = C.filter(c => c.ded).reduce((s, c) => s + c.montant, 0);
+  const avantPas = r2(brut - totCot);
+  const imposable = r2(brut - nonImp - ded + (prof.sb > 0 ? p.pscEmployeur : 0));
+  const pasTaux = t.fisc === 'NC' || com && !t.fisc ? 0 : (+prof.pas || 0);
+  const pas = r2(imposable * pasTaux / 100);
+  const net = r2(avantPas - pas - (+prof.autres || 0));
+  return { L, C, brut, totCot, avantPas, imposable, pas, net, index: r2(index), terr: t };
+}
+
+// ---------- PRIMES D'AFFECTATION ----------
+const J = 86400000;
+const dt = s => { const [y, m, d] = s.split('-').map(Number); return new Date(Date.UTC(y, m - 1, d)); };
+const iso = d => d.toISOString().slice(0, 10);
+const jours = (a, b) => Math.round((dt(b) - dt(a)) / J);
+const addJ = (s, n) => iso(new Date(dt(s).getTime() + n * J));
+const addM = (s, m) => { const d = dt(s); d.setUTCMonth(d.getUTCMonth() + m); return iso(d); };
+
+// mv : { sb, nbi, conj, enf, anc, ancArr, dep, nouv, nouvArr, sejourMois, rangDom, prolongJours, avanceEloi }
+function primes(mv, p = P) {
+  const out = [], A = T[mv.anc], N = T[mv.nouv];
+  const base = mv.sb + (mv.nbi || 0), fam = (c, e) => (mv.conj ? c : 0) + (mv.enf || 0) * e;
+  const push = (lib, date, brut, payeur, detail) => out.push({ lib, date, brut: r2(brut), payeur, detail });
+  // Départ de l'ancienne affectation
+  if (A.kind === 'DOM') {
+    const tot = jours(mv.ancArr, mv.dep), sup = tot - 730;
+    if (sup > 0) {
+      const coef = A.ncomp + fam(p.compConj, p.compEnf);
+      // Versée au départ ; en pratique sur la première paie de la nouvelle affectation (paie du 25)
+      const a = dt(mv.nouvArr), p25 = iso(new Date(Date.UTC(a.getUTCFullYear(), a.getUTCMonth() + (a.getUTCDate() > 25 ? 1 : 0), 25)));
+      push('Complément d\'indemnité d\'installation DOM (COMPINSDOM)', p25, base / 30 * coef * sup, 'nouv',
+        `(${r2(base)} / 30) × ${r2(coef)} × ${sup} jours au-delà de 2 ans (séjour de ${tot} jours)`);
+    }
+    if (mv.nouv === 'metro' && tot >= 1080) {
+      const taux = tot >= 1440 ? p.reinst[4] : (mv.rangDom >= 2 ? p.reinst[2] : p.reinst[1]);
+      push('Indemnité de réinstallation (REINST)', mv.nouvArr, mv.sb / 30 * taux, 'nouv', `${r2(mv.sb)} / 30 × ${taux}`);
+    }
+  }
+  if (A.kind === 'COM' && A.n) {
+    // Fin de séjour en COM : 2e fraction ELOI (sauf si déjà avancée) + SUPELOI pour les jours au-delà du séjour réglementaire
+    const dr = Math.min(Math.round((mv.ancSejourMois || 36) * 30), p.eloiMaxJours);
+    const fr = mv.sb / 30 * A.n * dr / 360 * (1 + fam(p.eloiConj, p.eloiEnf) / 100);
+    if (!mv.ancAvance) push('Indemnité d\'éloignement (ELOI), 2e fraction', mv.dep, fr, 'anc',
+      `${r2(mv.sb)} / 30 × ${A.n} × ${dr} / 360, versée le mois du retour`);
+    const reel = jours(mv.ancArr, mv.dep), exces = reel - dr;
+    if (exces > 0) push('Supplément d\'éloignement (SUPELOI)', mv.dep, 2 * fr / dr * exces, 'anc',
+      `(2 fractions / ${dr}) × ${exces} jours au-delà du séjour réglementaire (séjour de ${reel} jours)`);
+  }
+  // Arrivée dans la nouvelle affectation
+  if (N.kind === 'DOM') {
+    push('Indemnité de départ outre-mer (DEPOM)', mv.dep, p.depomEP * (1 + fam(p.depomConj, p.depomEnf) / 100), 'anc', `${p.depomEP} € + majorations familiales`);
+    const coef = N.insdom + fam(p.insdomConj, p.insdomEnf), fr = base / 30 * coef / 3;
+    ['avant le départ', '6 mois après l\'arrivée', '1 an après l\'arrivée'].forEach((q, i) =>
+      push(`Indemnité d'installation DOM (INSDOM), fraction ${i + 1}`, i ? addM(mv.nouvArr, 6 * i) : mv.dep, fr, i ? 'nouv' : 'anc',
+        `(${r2(base)} / 30 × ${coef}) / 3, ${q}`));
+  }
+  if (N.kind === 'COM' && N.n) {
+    const dr = Math.min(Math.round(mv.sejourMois * 30), p.eloiMaxJours);
+    const ep = mv.sb / 30 * N.n * dr / 360, fr = ep * (1 + fam(p.eloiConj, p.eloiEnf) / 100);
+    const d1 = addJ(mv.nouvArr, -45);
+    push('Indemnité d\'éloignement (ELOI), 1re fraction', d1 < mv.dep ? d1 : mv.dep, fr, 'anc',
+      `${r2(mv.sb)} / 30 × ${N.n} × ${dr} / 360, versée jusqu'à 45 jours avant l'arrivée`);
+    const fin = addM(mv.nouvArr, mv.sejourMois);
+    push('Indemnité d\'éloignement (ELOI), 2e fraction', mv.avanceEloi ? addM(mv.nouvArr, Math.round(mv.sejourMois / 2)) : addJ(fin, -1), fr, 'nouv',
+      mv.avanceEloi ? 'avance demandée à mi-séjour' : 'versée le mois du retour');
+    if (mv.prolongJours > 0) push('Supplément d\'éloignement (SUPELOI)', addJ(fin, mv.prolongJours), 2 * fr / dr * mv.prolongJours, 'nouv',
+      `(2 fractions / ${dr}) × ${mv.prolongJours} jours de prolongation`);
+  }
+  return out;
+}
+
+// Explication pas à pas de la COMPINSDOM et de l'ELOI. Renvoie [{titre, intro, etapes:[[libellé, calcul, résultat]], fin}]
+function expliquer(mv, p = P) {
+  const A = T[mv.anc], N = T[mv.nouv], out = [];
+  const e2 = x => x.toLocaleString('fr-FR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' €';
+  const e0 = x => Math.round(x).toLocaleString('fr-FR') + ' €';
+  const d = s => s.split('-').reverse().join('/');
+  const nc = mv.conj ? 1 : 0, ne = mv.enf || 0, base = mv.sb + (mv.nbi || 0);
+  const net = (b, k, lib) => { const r = primeNet(b, k, p, { lib, bm: k === mv.anc ? mv.bmAnc : mv.bmNouv }); return [r.ret, b - r.ret, b - r.ded]; };
+  if (A.kind === 'DOM') {
+    const tot = jours(mv.ancArr, mv.dep), sup = tot - 730, j = base / 30;
+    const coefF = nc * p.compConj + ne * p.compEnf, ep = j * A.ncomp * Math.max(sup, 0), mf = j * coefF * Math.max(sup, 0);
+    const E = [
+      ['Durée du séjour', `du ${d(mv.ancArr)} au ${d(mv.dep)}`, `${tot} jours`],
+      ['Jours au-delà de 2 ans', `${tot} − 730 jours (les 2 premières années sont couvertes par l'INSDOM)`, `${Math.max(sup, 0)} jours`],
+      ['Solde journalière', `(solde de base ${e2(mv.sb)} + NBI ${e2(mv.nbi || 0)}) / 30`, e2(j)],
+      ['Élément principal', `${e2(j)} × ${A.ncomp} (${A.nom}) × ${Math.max(sup, 0)} jours`, e2(ep)],
+    ];
+    if (coefF) E.push(['Majorations familiales', `${e2(j)} × (${nc ? p.compConj + ' conjoint' : ''}${nc && ne ? ' + ' : ''}${ne ? ne + ' × ' + p.compEnf + ' enfant' : ''}) × ${sup} jours`, e2(mf)]);
+    if (sup > 0) {
+      const [ret, n, imp] = net(ep + mf, mv.nouv, 'COMPINSDOM');
+      E.push(['Total brut', '', e2(ep + mf)], [`Retenues sociales (payée par ${N.nom})`, T[mv.nouv].cot === 'nc' ? 'CCS 2 % + RUAMM 1,25 % en NC' : T[mv.nouv].cot === 'pf' ? 'CST : barème mensuel sur la solde du mois + la prime' : T[mv.nouv].kind === 'COM' ? 'retenues du territoire' : 'CSG 9,2 % + CRDS 0,5 % sur 98,25 %', '− ' + e2(ret)], ['Net versé', '', e2(n)], ['Net imposable', 'à déclarer', e0(imp)]);
+    }
+    out.push({ titre: 'COMPINSDOM : complément d\'indemnité d\'installation (départ du DOM)', intro: `Versée en une fois en fin de séjour, pour chaque jour passé dans le DOM au-delà de 2 ans. Situation familiale prise au dernier jour du séjour. Pas de versement en cas de radiation sur place, et pas plus de 2 séjours successifs.`, etapes: E, fin: sup > 0 ? '' : 'Séjour de 2 ans ou moins : pas de COMPINSDOM.' });
+  }
+  const eloi = (terr, mois, debut, label, quand) => {
+    const t = T[terr], drBrut = Math.round(mois * 30), dr = Math.min(drBrut, p.eloiMaxJours), sbj = mv.sb / 30;
+    const ep = sbj * t.n * dr / 360, mfc = nc ? ep * p.eloiConj / 100 : 0, mfe = ep * p.eloiEnf / 100 * ne, fr = ep + mfc + mfe;
+    const E = [
+      ['Séjour réglementaire (DR)', `${mois} mois × 30${drBrut > dr ? ', limité à 4 ans' : ''}`, `${dr} jours`],
+      ['Jours de solde par année de séjour', t.nom, `${t.n} jours`],
+      ['Solde journalière', `solde de base ${e2(mv.sb)} / 30 (sans NBI ni indexation)`, e2(sbj)],
+      ['Élément principal, par fraction', `${e2(sbj)} × ${t.n} × ${dr} / 360`, e2(ep)],
+    ];
+    if (mfc) E.push(['Majoration conjoint', `${e2(ep)} × ${p.eloiConj} %`, e2(mfc)]);
+    if (mfe) E.push(['Majoration enfants', `${e2(ep)} × ${p.eloiEnf} % × ${ne}`, e2(mfe)]);
+    E.push(['Montant brut d\'une fraction', '', e2(fr)], ['Total des 2 fractions', `${e2(fr)} × 2`, e2(2 * fr)]);
+    return { titre: label, intro: quand, etapes: E, fr, dr };
+  };
+  if (N.kind === 'COM' && N.n) {
+    const x = eloi(mv.nouv, mv.sejourMois, mv.nouvArr, `ELOI : indemnité d'éloignement (${N.nom})`,
+      'Versée pour un séjour d\'au moins 3 ans en collectivité. Elle couvre tout le séjour et se paie en 2 fractions égales, pour éviter de tout verser avant de savoir si le séjour ira à son terme.');
+    const d1 = addJ(mv.nouvArr, -45), d2 = mv.avanceEloi ? addM(mv.nouvArr, Math.round(mv.sejourMois / 2)) : addM(mv.nouvArr, mv.sejourMois);
+    const [r1, n1] = net(x.fr, mv.anc, 'ELOI'), [r2_, n2] = net(x.fr, mv.nouv, 'ELOI');
+    x.etapes.push(
+      ['1re fraction', `au plus tôt 45 jours avant l'arrivée (${d(d1 < mv.dep ? d1 : mv.dep)}), payée par ${A.nom}`, `${e2(n1)} net`],
+      ['2e fraction', mv.avanceEloi ? `avance demandée à mi-séjour (${d(d2)})` : `le mois du retour (${d(d2)}), ou en avance à mi-séjour sur demande`, `${e2(n2)} net`]);
+    if (mv.prolongJours > 0) x.etapes.push(['Supplément (SUPELOI)', `(2 fractions / ${x.dr} jours) × ${mv.prolongJours} jours de prolongation`, e2(2 * x.fr / x.dr * mv.prolongJours)]);
+    x.fin = 'La 1re fraction tombe souvent sur la dernière paie de l\'ancienne affectation : elle est alors imposée là-bas, pas en Nouvelle-Calédonie.';
+    out.push(x);
+  }
+  if (A.kind === 'COM' && A.n) {
+    const x = eloi(mv.anc, mv.ancSejourMois || 36, mv.ancArr, `ELOI de fin de séjour (${A.nom})`, 'En quittant la collectivité : 2e fraction de l\'ELOI (si elle n\'a pas été avancée) et supplément pour les jours au-delà du séjour réglementaire.');
+    const reel = jours(mv.ancArr, mv.dep), ex = reel - x.dr;
+    x.etapes.push(['2e fraction', mv.ancAvance ? 'déjà versée en avance' : `le mois du retour (${d(mv.dep)})`, mv.ancAvance ? '0 €' : e2(x.fr)],
+      ['Séjour réel', `du ${d(mv.ancArr)} au ${d(mv.dep)}`, `${reel} jours`],
+      ['Supplément (SUPELOI)', ex > 0 ? `(2 fractions / ${x.dr}) × ${ex} jours en plus` : 'pas de jours au-delà du séjour réglementaire', e2(ex > 0 ? 2 * x.fr / x.dr * ex : 0)]);
+    out.push(x);
+  }
+  return out;
+}
+
+// Retenues sur une prime ponctuelle selon le territoire qui la paie
+function primeNet(brut, terrKey, p = P, o = {}) {
+  const t = T[terrKey] || T.metro;
+  if (t.kind !== 'COM') { const a = brut * p.csgAssiette / 100; return { ret: r2(a * (p.csgDed + p.csgNonDed + p.crds) / 100), ded: r2(a * p.csgDed / 100) }; }
+  if (t.cot === 'nc') { const ru = brut * p.ruammT2 / 100, cc = brut * p.ccs / 100; return { ret: r2(ru + cc), ded: r2(ru + (p.ccsDeductible ? cc : 0)) }; }
+  if (t.cot === 'pf') {
+    // CST : l'ELOI et son supplément sont exclus de l'assiette ; une autre prime s'ajoute au brut du mois (barème mensuel)
+    if (/ELOI/.test(o.lib || '')) return { ret: 0, ded: 0 };
+    const bm = (o.bm || 0) * p.xpf, c = (bareme(bm + brut * p.xpf, p.cst) - bareme(bm, p.cst)) / p.xpf;
+    return { ret: r2(c), ded: 0 };
+  }
+  if (t.cot === 'may') { const c = brut * p.mayCs / 100; return { ret: r2(c), ded: r2(c) }; }
+  return { ret: 0, ded: 0 };
+}
+
+// ---------- IMPÔT ----------
+function impotNC(naEur, o = {}, p = P) {
+  const parts = o.parts || 1, na = Math.round(naEur * p.xpf);
+  const ded = Math.min(na * p.ncDed / 100, p.ncDedMax);
+  const rbg = na - ded;
+  const chargesXpf = Math.min((o.charges || 0) * p.xpf, Infinity);
+  const x = Math.max(0, rbg * (1 - p.ncAbat / 100) - chargesXpf);
+  const xr = Math.floor(x / 1000) * 1000;
+  const brut = bareme(xr / parts, p.ncBareme) * parts;
+  const red = rbg < p.ncRedSeuil ? Math.min(x * p.ncRedTaux / 100, p.ncRedMax) : 0;
+  let imp = brut - red - (o.reductions || 0) * p.xpf;
+  imp = brut <= 0 ? 0 : (imp <= 0 ? 0 : Math.max(p.ncMin, imp));
+  imp = Math.floor(imp);
+  return { na, ded: Math.round(ded), rbg: Math.round(rbg), x: Math.round(x), xr, brut: Math.round(brut), red: Math.round(red), impXpf: imp, imp: r2(imp / p.xpf) };
+}
+
+function impotFR(rev, o = {}, p = P) {
+  const parts = o.parts || 1;
+  const frais = rev > 0 ? Math.min(Math.max(rev * p.frFrais / 100, Math.min(p.frFraisMin, rev)), p.frFraisMax) : 0;
+  const rni = Math.max(0, rev - frais - (o.charges || 0));
+  const brut = bareme(rni / parts, p.frBareme) * parts;
+  const partDom = rev > 0 ? Math.min(1, (o.revDom || 0) / rev) : 0;
+  const ref = o.ref ? Math.min(brut * o.ref[0] / 100 * partDom, o.ref[1]) : 0;
+  const apres = brut - ref;
+  const plaf = p.decotePlafond * (parts >= 2 ? 1.653 : 1);
+  const decote = Math.min(apres, Math.max(0, plaf - apres * p.decoteTaux / 100));
+  const imp = Math.max(0, apres - decote - (o.reductions || 0));
+  return { frais: r2(frais), rni: r2(rni), brut: r2(brut), ref: r2(ref), decote: r2(decote), imp: r2(imp) };
+}
+
+// Mois (fractionnaires) d'une période [a, b[ comprise dans l'année y
+function moisDans(a, b, y) {
+  const lo = a > `${y}-01-01` ? a : `${y}-01-01`, hi = b < `${y + 1}-01-01` ? b : `${y + 1}-01-01`;
+  if (hi <= lo) return 0;
+  // compte en mois : mois entiers + fractions
+  let m = 0, d = lo;
+  while (d < hi) {
+    const dd = dt(d), deb = iso(new Date(Date.UTC(dd.getUTCFullYear(), dd.getUTCMonth(), 1)));
+    const finM = addM(deb, 1), nb = jours(deb, finM), fin = finM < hi ? finM : hi;
+    m += jours(d, fin) / nb; d = fin;
+  }
+  return m;
+}
+
+// f : { annee, terrA, terrB, changement (date ou ''), salA, salB (net imposable mensuel),
+//       primes:[{lib, montant (net imposable), date, ou:'auto'|'A'|'B', etalMois, etalDebut}],
+//       partsFR, partsNC, chargesNC, reducNC, chargesFR, reducFR, sansEtalement }
+function impotAnnee(f, y, p = P) {
+  const deb = `${y}-01-01`, fin = `${y + 1}-01-01`;
+  const ch = f.changement && f.changement > deb ? f.changement : null;
+  const perA = ch ? [deb, ch < fin ? ch : fin] : (f.changement && f.changement <= deb ? null : [deb, fin]);
+  const perB = f.changement ? [ch || deb, fin] : null;
+  const mA = perA ? moisDans(perA[0], perA[1], y) : 0, mB = perB && perB[0] < fin ? moisDans(perB[0], perB[1], y) : 0;
+  const R = { FR: 0, NC: 0, PF: 0, dom: 0, lignes: [] };
+  const terrFisc = k => (T[k] && T[k].fisc) || 'FR';
+  const ajoute = (terrKey, lib, m) => {
+    if (!m) return;
+    const fz = terrFisc(terrKey);
+    R[fz] += m; if (T[terrKey].kind === 'DOM' || terrKey === 'mayotte') R.dom += m;
+    R.lignes.push({ lib, terr: T[terrKey].nom, fisc: fz, montant: r2(m) });
+  };
+  ajoute(f.terrA, `Salaires ${T[f.terrA].nom} (${mA.toFixed(2)} mois)`, f.salA * mA);
+  if (f.terrB) ajoute(f.terrB, `Salaires ${T[f.terrB].nom} (${mB.toFixed(2)} mois)`, f.salB * mB);
+  for (const pr of f.primes || []) {
+    if (!pr.montant || !pr.date) continue;
+    const quoi = (pr.ou === 'A' ? f.terrA : pr.ou === 'B' ? f.terrB : (f.changement && pr.date >= f.changement ? f.terrB : f.terrA)) || f.terrA;
+    const nc = terrFisc(quoi) === 'NC', etal = !f.sansEtalement && nc && pr.etalMois > 0;
+    if (!etal) { if (pr.date.slice(0, 4) == y) ajoute(quoi, pr.lib, +pr.montant); continue; }
+    const d0 = pr.etalDebut || pr.date, d1 = addM(d0, pr.etalMois);
+    // part de l'année ; une part couvrant des années antérieures au versement reste sur l'année du versement
+    const py = +pr.date.slice(0, 4);
+    let part = 0;
+    if (y >= py) part = moisDans(d0, d1, y) / pr.etalMois;
+    if (y === py) for (let a = +d0.slice(0, 4); a < py; a++) part += moisDans(d0, d1, a) / pr.etalMois;
+    if (part > 0) ajoute(quoi, `${pr.lib} (étalée : ${(part * pr.etalMois).toFixed(1)} / ${pr.etalMois} mois)`, pr.montant * part);
+  }
+  const refTerr = [f.terrA, f.terrB].map(k => k && T[k]).find(t => t && t.ref && t.fisc === 'FR');
+  R.fr = impotFR(R.FR, { parts: f.partsFR, charges: f.chargesFR, reductions: f.reducFR, revDom: R.dom, ref: refTerr && refTerr.ref }, p);
+  R.nc = impotNC(R.NC, { parts: f.partsNC, charges: Math.min(f.chargesNC || 0, Infinity), reductions: f.reducNC }, p);
+  if (!R.FR) R.fr.imp = 0;
+  if (!R.NC) R.nc.imp = 0, R.nc.impXpf = 0;
+  R.total = r2(R.fr.imp + R.nc.imp);
+  R.mA = mA; R.mB = mB;
+  return R;
+}
+
+if (typeof module !== 'undefined') module.exports = { P, T, solde, primes, expliquer, primeNet, impotNC, impotFR, impotAnnee, moisDans, bareme };
+
+</script>
+<script>
+{
+const $ = id => document.getElementById(id);
+const eur = (x, d = 0) => (x || 0).toLocaleString('fr-FR', { minimumFractionDigits: d, maximumFractionDigits: d }) + ' €';
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const P0 = JSON.parse(JSON.stringify(P, (k, v) => v === Infinity ? 'inf' : v));
+const revive = o => JSON.parse(JSON.stringify(o), (k, v) => v === 'inf' ? Infinity : v);
+
+const LIGNES0 = [
+  { lib: 'Ind. sujétion spéciale police (ISSP)', mode: 'pct', val: 28.5, imp: true, pension: true },
+  { lib: 'Abattement indemnitaire', mode: 'fixe', val: -23.17, imp: true },
+  { lib: 'Alloc. mission judiciaire (AMJ)', mode: 'fixe', val: 176.22, imp: true },
+  { lib: 'Majoration AMJGEND', mode: 'fixe', val: 28.78, imp: true },
+  { lib: 'Ind. entretien retouche (IERR)', mode: 'fixe', val: 17.33, imp: false, sansCsg: true },
+  { lib: 'Ind. compensatrice hausse CSG', mode: 'fixe', val: 31.84, imp: true },
+  { lib: 'PSC prévoyance', mode: 'fixe', val: 7, imp: true },
+  { lib: 'Comp. ind. état militaire', mode: 'fixe', val: 106.25, imp: true },
+  { lib: 'Indemnité état militaire', mode: 'fixe', val: 107.5, imp: false },
+  { lib: 'Prime OPJ', mode: 'fixe', val: 125, imp: true },
+  { lib: '3PM balise 1', mode: 'pct', val: 5, imp: true },
+  { lib: 'Prime voie publique', mode: 'fixe', val: 100, imp: true },
+];
+const def = () => ({
+  tab: 'solde',
+  prof: { sb: 2087.26, nbi: 98.46, terr: 'guyane', lignes: JSON.parse(JSON.stringify(LIGNES0)), cosp: 0, ircv: 0, sufa: 0, logement: 'fixe', logFixe: 24.24, pas: 5.9, autres: 11 },
+  mv: { sb: 2087.26, nbi: 98.46, conj: 0, enf: 0, anc: 'guyane', ancArr: '2023-08-15', dep: '2027-09-15', nouv: 'ncgn', nouvArr: '2027-09-16', sejourMois: 36, rangDom: 1, prolongJours: 0, avanceEloi: false, ancSejourMois: 36, ancAvance: false },
+  f: { annee: 2027, terrA: 'guyane', terrB: 'ncgn', changement: '2027-09-16', salA: 3304.29, salB: 4424.6, partsFR: 1, partsNC: 1, chargesNC: 0, reducNC: 0, chargesFR: 0, reducFR: 0, primes: [], fin: '2030-09-16', terrC: 'metro', salC: 0 },
+  p: null,
+});
+let S;
+try { S = JSON.parse(localStorage.getItem('calcSoldeImpot') || 'null'); } catch (e) { S = null; }
+const boot = d => {
+  if (d && d.prof) S = d;
+  if (!S || !S.prof) S = def();
+  if (S.p) Object.assign(P, revive(S.p));
+  if (S.f.fin === undefined) Object.assign(S.f, { fin: '2030-09-16', terrC: 'metro', salC: 0 });
+  if (S.mv.ancSejourMois === undefined) S.mv.ancSejourMois = 36;
+  start();
+};
+const save = () => { try { localStorage.setItem('calcSoldeImpot', JSON.stringify(S)); } catch (e) {} };
+
+const terrOpts = (keys, v, vide) => (vide ? `<option value="">${vide}</option>` : '') + keys.map(k => `<option value="${k}"${k === v ? ' selected' : ''}>${esc(T[k].nom)}</option>`).join('');
+const ALL = Object.keys(T), FISC = ['metro', 'guadeloupe', 'martinique', 'guyane', 'reunion', 'mayotte', 'ncgn', 'ncautres', 'pfislv', 'pfautres'];
+// champ générique lié à obj[key]
+function fields(el, obj, defs, cb) {
+  el.innerHTML = defs.map(([k, lab, type, opt]) => {
+    const id = el.id + '_' + k, v = obj[k];
+    if (type === 'sel') return `<label>${lab}<select id="${id}">${opt(v)}</select></label>`;
+    if (type === 'chk') return `<label class="chk"><input type="checkbox" id="${id}"${v ? ' checked' : ''}>${lab}</label>`;
+    return `<label>${lab}<input id="${id}" type="${type}" ${type === 'number' ? 'step="any" inputmode="decimal"' : ''} value="${esc(v)}"></label>`;
+  }).join('');
+  for (const [k, , type] of defs) {
+    const e = $(el.id + '_' + k);
+    e.addEventListener(type === 'chk' || type === 'sel' || type === 'date' ? 'change' : 'input', () => {
+      obj[k] = type === 'chk' ? e.checked : type === 'number' ? (e.value === '' ? 0 : +e.value) : e.value;
+      cb(k);
+    });
+  }
+}
+
+// ---------- Onglets ----------
+function tab(t) {
+  if (!document.getElementById(t)) t = 'accueil';
+  S.tab = t;
+  if (S._boot && location.hash.slice(1) !== t) try { history.replaceState(null, '', '#' + t); } catch (e) {}
+  if (S._boot) setTimeout(() => scrollTo(0, 0), 0);
+  document.querySelectorAll('nav button[data-t]').forEach(b => b.setAttribute('aria-selected', b.dataset.t === t));
+  document.querySelectorAll('main section').forEach(s => s.hidden = s.id !== t);
+  save();
+}
+
+// ---------- Solde ----------
+function drawProf() {
+  fields($('fProf'), S.prof, [
+    ['terr', 'Territoire d\'affectation', 'sel', v => terrOpts(ALL, v)],
+    ['sb', 'Solde de base (€/mois)', 'number'], ['nbi', 'NBI (€/mois)', 'number'],
+    ['logement', 'Retenue logement', 'sel', v => [['aucun', 'Aucune'], ['taux', '10 % (logement meublé État)'], ['fixe', 'Montant fixe']].map(([a, b]) => `<option value="${a}"${a === v ? ' selected' : ''}>${b}</option>`).join('')],
+    ['logFixe', 'Montant logement fixe (€)', 'number'],
+    ['pas', 'Taux de prélèvement à la source (%)', 'number'],
+    ['autres', 'Autres retenues après PAS (€)', 'number'],
+  ], k => { if (k === 'terr') drawCom(); calcSolde(); });
+  drawCom();
+}
+function drawCom() {
+  const com = T[S.prof.terr].kind === 'COM';
+  fields($('fCom'), S.prof, com ? [['cosp', 'COSP (€/mois, hors index)', 'number'], ['ircv', 'IRCV (€/mois, hors index)', 'number'], ['sufa', 'Supplément familial (€)', 'number']] : [['sufa', 'Supplément familial (€)', 'number']], () => { marque(); calcSolde(); });
+  marque();
+  $('comNote').textContent = com ? 'COSP et IRCV : pas de formule dans l\'abrégé, saisis-les depuis un bulletin du territoire si tu en as un. Laissés à 0, le net est une estimation basse.' : '';
+}
+function marque() {
+  const com = T[S.prof.terr].kind === 'COM', manque = com && (!S.prof.cosp || !S.prof.ircv);
+  for (const k of ['cosp', 'ircv']) { const e = $('fCom_' + k); if (e) e.classList.toggle('manq', com && !S.prof[k]); }
+  $('sAlert').innerHTML = manque ? `<div class="alert"><b>À remplir à la main : COSP et IRCV</b>L'abrégé ne donne pas leur formule (calcul « complexe », renvoi au SIASG). Demande les montants au SIASG ou prends-les sur le bulletin d'un collègue déjà sur place. Tant qu'ils sont à 0, le net ${esc(T[S.prof.terr].nom)} et les barres des collectivités sont sous-estimés.</div>` : '';
+}
+function drawLignes() {
+  $('tLignes').innerHTML = S.prof.lignes.map((l, i) => `<tr>
+<td><input data-i="${i}" data-k="lib" value="${esc(l.lib)}" aria-label="Libellé" style="min-width:13em"></td>
+<td><select data-i="${i}" data-k="mode" aria-label="Type" style="min-width:5.5em"><option value="fixe"${l.mode === 'fixe' ? ' selected' : ''}>€</option><option value="pct"${l.mode === 'pct' ? ' selected' : ''}>% SB</option></select></td>
+<td><input data-i="${i}" data-k="val" type="number" step="any" inputmode="decimal" value="${esc(l.val)}" style="width:6.5em" aria-label="Valeur"></td>
+${['imp', 'pension', 'horsCom', 'sansCsg'].map(k => `<td><input type="checkbox" data-i="${i}" data-k="${k}"${l[k] ? ' checked' : ''} aria-label="${k}"></td>`).join('')}
+<td><button class="x" data-del="${i}" aria-label="Supprimer">×</button></td></tr>`).join('');
+}
+$('tLignes').addEventListener('input', e => {
+  const t = e.target, i = t.dataset.i; if (i == null) return;
+  const l = S.prof.lignes[i], k = t.dataset.k;
+  l[k] = t.type === 'checkbox' ? t.checked : k === 'val' ? +t.value : t.value; calcSolde();
+});
+$('tLignes').addEventListener('click', e => { const i = e.target.dataset.del; if (i != null) { S.prof.lignes.splice(i, 1); drawLignes(); calcSolde(); } });
+$('addLigne').onclick = () => { S.prof.lignes.push({ lib: 'Nouvelle indemnité', mode: 'fixe', val: 0, imp: true }); drawLignes(); calcSolde(); };
+$('resetProf').onclick = () => { S.prof = def().prof; drawProf(); drawLignes(); calcSolde(); };
+
+function calcSolde() {
+  const s = solde(S.prof);
+  $('sTerr').textContent = s.terr.nom;
+  $('sNet').textContent = eur(s.net, 2);
+  $('hSolde').textContent = s.brut ? eur(s.net) + ' / mois' : '';
+  $('sKpis').innerHTML = [['Brut', s.brut], ['Retenues', s.totCot], ['Net avant impôt', s.avantPas], ['Net imposable', s.imposable]]
+    .map(([a, b]) => `<div>${a}<b>${eur(b, 2)}</b></div>`).join('');
+  const rows = s.L.map(l => [l.lib + (l.imp ? '' : ' (non imposable)'), l.montant])
+    .concat([['Total brut', s.brut, 1]], s.C.map(c => [c.lib, -c.montant]), [['Net avant impôt', s.avantPas, 1]],
+      s.pas ? [['Prélèvement à la source', -s.pas]] : [], +S.prof.autres ? [['Autres retenues', -S.prof.autres]] : [], [['Net versé', s.net, 1]]);
+  $('sDet').innerHTML = rows.map(([a, b, t]) => `<tr${t ? ' class="tot"' : ''}><td>${esc(a)}</td><td class="n">${eur(b, 2)}</td></tr>`).join('');
+  const comp = ALL.map(k => [k, solde({ ...S.prof, terr: k, logement: 'aucun' }).avantPas]);
+  const mx = Math.max(...comp.map(c => c[1]));
+  $('sBars').innerHTML = comp.map(([k, v]) => `<div class="bar${k === S.prof.terr ? ' on' : ''}"><span>${esc(T[k].nom.replace('Nouvelle-Calédonie', 'NC'))}</span><i style="width:${(v / mx * 100).toFixed(1)}%"></i><span>${eur(v)}</span></div>`).join('');
+  save();
+}
+const toImp = w => () => {
+  const s = solde(S.prof);
+  if (w === 'A') { S.f.salA = s.imposable; S.f.terrA = FISC.includes(S.prof.terr) ? S.prof.terr : S.f.terrA; }
+  else { S.f.salB = s.imposable; S.f.terrB = FISC.includes(S.prof.terr) ? S.prof.terr : S.f.terrB; }
+  $('toMsg').textContent = `Net imposable de ${eur(s.imposable, 2)} reporté en période ${w === 'A' ? 1 : 2} de l'onglet Impôt.`;
+  drawImp(); calcImp();
+};
+$('toA').onclick = toImp('A'); $('toB').onclick = toImp('B');
+
+// ---------- Primes ----------
+let lastPrimes = [];
+function drawMv() {
+  fields($('fMv'), S.mv, [
+    ['anc', 'Affectation quittée', 'sel', v => terrOpts(ALL, v)], ['ancArr', 'Arrivée dans cette affectation', 'date'],
+    ['dep', 'Départ', 'date'],
+    ['ancSejourMois', 'Séjour réglementaire quitté, si COM (mois)', 'number'], ['ancAvance', '2e fraction ELOI déjà avancée (COM quittée)', 'chk'],
+    ['nouv', 'Nouvelle affectation', 'sel', v => terrOpts(ALL, v)], ['nouvArr', 'Arrivée', 'date'],
+    ['sejourMois', 'Durée de séjour prévue (mois)', 'number'], ['prolongJours', 'Prolongation au-delà (jours)', 'number'],
+    ['sb', 'Solde de base (€)', 'number'], ['nbi', 'NBI (€)', 'number'],
+    ['conj', 'Marié ou pacsé', 'chk'], ['enf', 'Enfants à charge', 'number'],
+    ['rangDom', 'Rang du séjour DOM (1 ou 2)', 'number'], ['avanceEloi', 'Avance ELOI à mi-séjour', 'chk'],
+  ], calcPrimes);
+}
+function calcPrimes() {
+  let pr = [];
+  try { pr = primes(S.mv); } catch (e) { pr = []; }
+  lastPrimes = pr.map(x => {
+    const terr = x.payeur === 'anc' ? S.mv.anc : S.mv.nouv, r = primeNet(x.brut, terr, P, { lib: x.lib, bm: solde({ ...S.prof, terr }).brut });
+    return { ...x, terr, ret: r.ret, net: x.brut - r.ret, imposable: x.brut - r.ded };
+  });
+  $('pTab').innerHTML = lastPrimes.map(x => `<tr><td><b>${esc(x.lib)}</b><div class="sub">${esc(x.detail)}</div></td><td>${new Date(x.date).toLocaleDateString('fr-FR')}</td><td>${esc(T[x.terr].nom)}</td><td class="n">${eur(x.brut)}</td><td class="n">${eur(-x.ret)}</td><td class="n">${eur(x.net)}</td><td class="n">${eur(x.imposable)}</td></tr>`).join('')
+    || '<tr><td colspan="7">Aucune prime d\'affectation pour ce mouvement.</td></tr>';
+  let ex = []; try { ex = expliquer({ ...S.mv, bmAnc: solde({ ...S.prof, terr: S.mv.anc }).brut, bmNouv: solde({ ...S.prof, terr: S.mv.nouv }).brut }); } catch (e) {}
+  $('pExp').innerHTML = ex.map(b => `<div class="panel" style="margin-top:16px"><h3 style="margin-top:0">${esc(b.titre)}</h3><p class="note" style="margin-top:0">${esc(b.intro)}</p>
+<table class="stack"><thead><tr><th>Étape</th><th>Calcul</th><th class="n">Résultat</th></tr></thead><tbody>${b.etapes.map(([a, c, r]) => `<tr><td><b>${esc(a)}</b></td><td>${esc(c)}</td><td class="n">${esc(r)}</td></tr>`).join('')}</tbody></table>${b.fin ? `<p class="note">${esc(b.fin)}</p>` : ''}</div>`).join('');
+  const tot = lastPrimes.reduce((s, x) => s + x.net, 0), y0 = S.mv.dep.slice(0, 4);
+  $('pTot').textContent = eur(tot);
+  $('hPrimes').textContent = tot ? eur(tot) : '';
+  const parAn = {};
+  const court = l => { const m = l.match(/\(([A-Z]+)\)(.*)$/); return m ? m[1] + m[2].replace(/^,\s*/, ' ') : l; };
+  lastPrimes.forEach(x => (parAn[x.date.slice(0, 4)] ||= []).push(x));
+  $('pKpis').innerHTML = Object.entries(parAn).sort().map(([a, l]) => `<div>Versé en ${a}<b>${eur(l.reduce((s, x) => s + x.net, 0))}</b>
+<ul class="mini">${l.map(x => `<li><span>${esc(court(x.lib))}</span><span>${eur(x.net)}</span></li>`).join('')}</ul></div>`).join('');
+  save();
+}
+$('toImpot').onclick = () => {
+  S.f.primes = S.f.primes.filter(p => !p.auto).concat(lastPrimes.map(x => ({ lib: x.lib.replace(/\s*\(.*\)/, '').replace('Indemnité', 'Ind.'), montant: Math.round(x.imposable), date: x.date, ou: 'auto', etalMois: 0, etalDebut: S.mv.nouvArr, auto: true })));
+  if (!S.f.changement) S.f.changement = S.mv.nouvArr;
+  if (T[S.mv.nouv].kind === 'COM') S.f.fin = addM(S.mv.nouvArr, S.mv.sejourMois);
+  $('pMsg').textContent = `${lastPrimes.length} prime(s) ajoutée(s) dans l'onglet Impôt, en net imposable.`;
+  drawImp(); calcImp();
+};
+
+// ---------- Impôt ----------
+function drawImp() {
+  fields($('fImp'), S.f, [
+    ['annee', 'Année des revenus', 'number'],
+    ['terrA', 'Territoire période 1', 'sel', v => terrOpts(FISC, v)], ['salA', 'Net imposable mensuel période 1 (€)', 'number'],
+    ['changement', 'Date de changement', 'date'],
+    ['terrB', 'Territoire période 2', 'sel', v => terrOpts(FISC, v, 'Aucun changement')], ['salB', 'Net imposable mensuel période 2 (€)', 'number'],
+    ['fin', 'Fin du séjour en période 2', 'date'], ['terrC', 'Territoire après le séjour', 'sel', v => terrOpts(FISC, v)], ['salC', 'Net imposable mensuel après le séjour (€)', 'number'],
+    ['partsNC', 'Parts NC', 'number'], ['chargesNC', 'Charges déductibles NC (€)', 'number'], ['reducNC', 'Réductions d\'impôt NC (€)', 'number'],
+    ['partsFR', 'Parts France', 'number'], ['chargesFR', 'Charges déductibles France (€)', 'number'], ['reducFR', 'Réductions d\'impôt France (€)', 'number'],
+  ], calcImp);
+  drawPrimesImp();
+}
+function drawPrimesImp() {
+  $('tPrimes').innerHTML = S.f.primes.map((p, i) => `<tr>
+<td><input data-i="${i}" data-k="lib" value="${esc(p.lib)}" aria-label="Libellé" style="min-width:13em"></td>
+<td><input data-i="${i}" data-k="montant" type="number" step="any" inputmode="decimal" value="${esc(p.montant)}" style="width:7em" aria-label="Montant"></td>
+<td><input data-i="${i}" data-k="date" type="date" value="${esc(p.date)}" aria-label="Date"></td>
+<td><select data-i="${i}" data-k="ou" aria-label="Imposée" style="min-width:7.5em"><option value="auto"${p.ou === 'auto' ? ' selected' : ''}>auto</option><option value="A"${p.ou === 'A' ? ' selected' : ''}>période 1</option><option value="B"${p.ou === 'B' ? ' selected' : ''}>période 2</option></select></td>
+<td><input data-i="${i}" data-k="etalMois" type="number" min="0" value="${esc(p.etalMois)}" style="width:5em" aria-label="Étalement"></td>
+<td><input data-i="${i}" data-k="etalDebut" type="date" value="${esc(p.etalDebut)}" aria-label="Début"></td>
+<td><button class="x" data-del="${i}" aria-label="Supprimer">×</button></td></tr>`).join('');
+}
+$('tPrimes').addEventListener('change', e => {
+  const t = e.target, i = t.dataset.i; if (i == null) return;
+  const k = t.dataset.k; S.f.primes[i][k] = (k === 'montant' || k === 'etalMois') ? +t.value : t.value; calcImp();
+});
+$('tPrimes').addEventListener('click', e => { const i = e.target.dataset.del; if (i != null) { S.f.primes.splice(i, 1); drawPrimesImp(); calcImp(); } });
+$('addPrime').onclick = () => { S.f.primes.push({ lib: 'Prime', montant: 0, date: `${S.f.annee}-01-01`, ou: 'auto', etalMois: 0, etalDebut: '' }); drawPrimesImp(); calcImp(); };
+
+function calcImp() {
+  const y = +S.f.annee, f = { ...S.f, terrB: S.f.terrB || null, changement: S.f.terrB ? S.f.changement : '' };
+  const R = impotAnnee(f, y);
+  $('iYear').textContent = `Impôt total sur les revenus ${y}`;
+  $('iTot').textContent = eur(R.total);
+  $('hImpot').textContent = R.FR + R.NC + R.PF ? eur(R.total) + ' en ' + y : '';
+  $('iKpis').innerHTML = [['Impôt France', R.fr.imp], ['Impôt NC', R.nc.imp], ['Revenus imposés en France', R.FR], ['Revenus imposés en NC', R.NC]].concat(R.PF ? [['Revenus perçus en Polynésie (pas d\'impôt)', R.PF]] : [])
+    .map(([a, b]) => `<div>${a}<b>${eur(b)}</b></div>`).join('');
+  const L = R.lignes.map(l => `<tr><td>${esc(l.lib)}</td><td>${l.fisc === 'NC' ? 'NC' : l.fisc === 'PF' ? 'Polynésie (non imposé)' : 'France'}</td><td class="n">${eur(l.montant)}</td></tr>`).join('');
+  const x = P.xpf, n = R.nc, fr = R.fr;
+  const fRows = [['Revenus imposés en France', R.FR], ['Frais professionnels (10 %)', -fr.frais], ['Revenu net imposable', fr.rni], ['Impôt au barème', fr.brut], ['Réfaction DOM', -fr.ref], ['Décote', -fr.decote], ['Impôt France', fr.imp, 1]];
+  const nRows = [['Revenus imposés en NC', R.NC], ['Déduction 10 % (plafond 800 000 F)', -n.ded / x], ['Abattement 20 % et charges', -(n.rbg - n.x) / x], ['Revenu imposable', n.x / x], ['Impôt au barème', n.brut / x], ['Réduction redistributive', -n.red / x], ['Impôt NC', n.imp, 1]];
+  const tb = rows => `<table><tbody>${rows.map(([a, b, t]) => `<tr${t ? ' class="tot"' : ''}><td>${a}</td><td class="n">${eur(b)}</td></tr>`).join('')}</tbody></table>`;
+  $('iDet').innerHTML = `<h3>Revenus retenus</h3><table><thead><tr><th>Revenu</th><th>Imposé en</th><th class="n">Montant</th></tr></thead><tbody>${L}</tbody></table>`
+    + (R.FR ? `<h3>France</h3>${tb(fRows)}` : '') + (R.NC ? `<h3>Nouvelle-Calédonie</h3>${tb(nRows)}<p class="note">Soit ${n.impXpf.toLocaleString('fr-FR')} F CFP. Pas de prélèvement à la source en NC : déclaration au 31 mars, impôt payé l'année suivante.</p>` : '')
+    + (R.PF ? (() => { const k = [f.terrA, f.terrB].find(t => t && T[t].fisc === 'PF'), so = solde({ ...S.prof, terr: k }), cst = (so.C.find(c => /CST/.test(c.lib)) || {}).montant || 0, m = f.terrA === k ? R.mA : R.mB;
+      return `<h3>Polynésie française</h3><p>Pas d'impôt sur le revenu sur les salaires. À la place, la contribution de solidarité territoriale (CST) est prélevée chaque mois sur la solde, selon un barème progressif sur le brut du mois : environ ${eur(cst)} par mois, soit ${eur(cst * m)} sur les ${m.toFixed(1).replace('.', ',')} mois de ${y}. Elle est déjà déduite du net de l'onglet Solde et ne s'ajoute pas à l'impôt ci-dessus.</p><p class="note">Les salaires sont imposables là où le service est fait (convention fiscale France-Polynésie). L'année du départ, seuls les revenus perçus avant le départ sont déclarés en France. Si ta famille reste en métropole, ton domicile fiscal peut y rester : vérifie auprès du centre des impôts.</p>`; })() : '');
+  const etal = S.f.primes.some(p => p.etalMois > 0);
+  let tA = 0, tS = 0; const recu = [];
+  const netTerr = k => solde({ ...S.prof, terr: k }).avantPas;
+  $('iProj').innerHTML = [y, y + 1, y + 2, y + 3].map(a => {
+    let fa = a === y ? f : { ...f, terrA: f.terrB || f.terrA, salA: f.terrB ? f.salB : f.salA, terrB: null, changement: '' };
+    if (a > y && f.terrB && S.f.fin && +S.f.fin.slice(0, 4) <= a) {
+      fa = +S.f.fin.slice(0, 4) === a ? { ...fa, terrB: S.f.terrC || 'metro', salB: +S.f.salC || solde({ ...S.prof, terr: S.f.terrC || 'metro' }).imposable, changement: S.f.fin }
+        : { ...fa, terrA: S.f.terrC || 'metro', salA: +S.f.salC || solde({ ...S.prof, terr: S.f.terrC || 'metro' }).imposable };
+    }
+    const r = impotAnnee(fa, a), s = impotAnnee({ ...fa, sansEtalement: true }, a);
+    tA += r.total; tS += s.total;
+    const sal = [[fa.terrA, r.mA], [fa.terrB, r.mB]].filter(([k, m]) => k && m > 0).map(([k, m]) => ({ lib: `Salaire ${T[k].nom.replace(/ \(.*\)/, '')} : ${m.toFixed(1).replace('.', ',')} mois × ${eur(netTerr(k))}`, v: m * netTerr(k) }));
+    const pri = lastPrimes.filter(x => +x.date.slice(0, 4) === a).map(x => ({ lib: x.lib.replace(/^Complément d'indemnité d'installation DOM /, '').replace(/^Indemnité d'éloignement /, '').replace(/^Supplément d'éloignement /, ''), v: x.net }));
+    recu.push({ a, sal, pri, imp: r.total });
+    return `<tr><td>${a}</td><td class="n">${eur(r.fr.imp)}</td><td class="n">${eur(r.nc.imp)}</td><td class="n"><b>${eur(r.total)}</b></td><td class="n">${eur(s.total)}</td></tr>`;
+  }).join('') + `<tr class="tot"><td>Quatre ans</td><td></td><td></td><td class="n">${eur(tA)}</td><td class="n">${eur(tS)}</td></tr>`
+    + (etal ? `<tr><td colspan="5" class="note">${tA < tS ? `Étaler fait économiser ${eur(tS - tA)} sur quatre ans.` : tA > tS ? `Ne pas étaler fait économiser ${eur(tA - tS)} sur quatre ans.` : 'Même total avec ou sans étalement.'}</td></tr>` : '');
+  const st = l => l.reduce((t, x) => t + x.v, 0);
+  const gS = recu.reduce((t, r) => t + st(r.sal), 0), gP = recu.reduce((t, r) => t + st(r.pri), 0), gI = recu.reduce((t, r) => t + r.imp, 0);
+  $('iRecuTot').innerHTML = [[`Total perçu ${recu[0].a}-${recu.at(-1).a}`, gS + gP, 1], ['dont salaires', gS], ['dont primes', gP], ['Impôts', -gI], ['Reste après impôt', gS + gP - gI, 1]]
+    .map(([l, v, b]) => `<div>${l}<b${b ? ' style="color:var(--red);font-size:28px"' : ''}>${eur(v)}</b></div>`).join('');
+  $('iRecu').innerHTML = recu.map(({ a, sal, pri, imp }) => {
+    const tot = st(sal) + st(pri);
+    return `<div class="an"><h3>${a}<span>${eur(tot)}</span></h3>
+<ul class="mini">${sal.map(x => `<li><span>${esc(x.lib)}</span><span>${eur(x.v)}</span></li>`).join('')}
+${pri.map(x => `<li><span>Prime ${esc(x.lib)}</span><span>${eur(x.v)}</span></li>`).join('')}
+<li class="t"><span>Impôt sur les revenus ${a}</span><span>− ${eur(imp)}</span></li>
+<li class="t"><span>Reste après impôt</span><span>${eur(tot - imp)}</span></li></ul></div>`;
+  }).join('');
+  save();
+}
+
+// ---------- Paramètres ----------
+const PL = {
+  xpf: 'F CFP pour 1 €', pensionTaux: 'Cotisation pension (% SB + ISSP)', pensionNbiTaux: 'Cotisation pension NBI (%)', rafpTaux: 'RAFP (%)', rafpPlafond: 'Plafond RAFP (% SB)',
+  csgAssiette: 'Assiette CSG (%)', csgDed: 'CSG déductible (%)', csgNonDed: 'CSG non déductible (%)', crds: 'CRDS (%)',
+  pscForfait: 'PSC forfait agent (€)', pscSolid: 'PSC solidarité (% SB)', pscAutres: 'PSC contributions add. (€)', pscEmployeur: 'PSC part employeur imposable (€)', fondsPrev: 'Fonds prévoyance militaire (€)',
+  majdom: 'MAJDOM (% SB)', logementTaux: 'Retenue logement (%)',
+  ccs: 'CCS NC (%)', ccsDeductible: 'CCS déductible (oui/non)', ruammT1: 'RUAMM tranche 1 (%)', ruammT2: 'RUAMM tranche 2 (%)', ruammPlafondXpf: 'Plafond RUAMM T1 (F/mois)',
+  pfSecu: 'Sécu Polynésie (%)', spmSecu: 'Prévoyance SPM (%)', wfSecu: 'Sécu Wallis (%)', mayCs: 'Assurance maladie Mayotte (%)',
+  depomEP: 'DEPOM élément principal (€)', insdomConj: 'INSDOM conjoint (jours)', insdomEnf: 'INSDOM enfant (jours)', compConj: 'COMPINSDOM conjoint', compEnf: 'COMPINSDOM enfant',
+  eloiConj: 'ELOI conjoint (%)', eloiEnf: 'ELOI enfant (%)', eloiMaxJours: 'ELOI durée max (jours)',
+  ncDed: 'NC déduction forfaitaire (%)', ncDedMax: 'NC plafond déduction (F)', ncAbat: 'NC abattement (%)', ncRedTaux: 'NC réduction redistributive (%)', ncRedMax: 'NC plafond réduction (F)', ncRedSeuil: 'NC seuil revenu brut réduction (F)', ncMin: 'NC impôt minimum (F)',
+  frFrais: 'France frais pro (%)', frFraisMin: 'France frais pro minimum (€)', frFraisMax: 'France frais pro plafond (€)', decotePlafond: 'Décote plafond célibataire (€)', decoteTaux: 'Décote taux (%)',
+};
+const BL = { ncBareme: 'Barème NC (plafond de tranche en F : taux %)', frBareme: 'Barème France (plafond de tranche en € : taux %)', cst: 'CST Polynésie (plafond F : taux %)' };
+const fmtB = b => b.map(([h, r]) => `${h === Infinity ? 'au-delà' : h} : ${r}`).join('\n');
+function drawP() {
+  $('fP').innerHTML = `<h3>Taux et montants</h3><div class="fields">${Object.entries(PL).map(([k, l]) => `<label>${l}<input id="p_${k}" data-p="${k}" ${typeof P[k] === 'boolean' ? '' : 'type="number" step="any"'} value="${typeof P[k] === 'boolean' ? (P[k] ? 'oui' : 'non') : P[k]}"></label>`).join('')}</div>
+<h3>Barèmes</h3><div class="fields" style="grid-template-columns:repeat(auto-fill,minmax(240px,1fr))">${Object.entries(BL).map(([k, l]) => `<label>${l}<textarea id="p_${k}" data-b="${k}" rows="7" style="font:15px Inter;padding:8px;background:var(--field);color:var(--ink);border:1px solid var(--line)">${fmtB(P[k])}</textarea></label>`).join('')}</div>
+<h3>Indexation et indemnités par territoire</h3><div class="fields">${ALL.filter(k => T[k].idx || T[k].ncomp).map(k => `<div class="sub"><b>${esc(T[k].nom)}</b><br>${T[k].idx ? `index ${T[k].idx}${T[k].idx2 ? ' / ' + T[k].idx2 : ''}` : ''}${T[k].n ? `, ELOI ${T[k].n} j/an` : ''}${T[k].ncomp ? `COMPINSDOM ${T[k].ncomp}, INSDOM ${T[k].insdom} j` : ''}${T[k].ref ? `, réfaction ${T[k].ref[0]} % (max ${T[k].ref[1]} €)` : ''}</div>`).join('')}</div>`;
+}
+$('fP').addEventListener('change', e => {
+  const t = e.target;
+  if (t.dataset.p) P[t.dataset.p] = typeof P[t.dataset.p] === 'boolean' ? /^o/i.test(t.value) : +t.value;
+  if (t.dataset.b) P[t.dataset.b] = t.value.split('\n').filter(Boolean).map(l => { const [h, r] = l.split(':'); return [/au/.test(h) ? Infinity : +h.replace(/\s/g, ''), +r]; });
+  S.p = JSON.parse(JSON.stringify(P, (k, v) => v === Infinity ? 'inf' : v));
+  all();
+});
+$('resetP').onclick = () => { Object.assign(P, revive(P0)); S.p = null; drawP(); all(); };
+
+const vide = () => {
+  const d = def();
+  d.prof = { sb: 0, nbi: 0, terr: 'metro', lignes: LIGNES0.map(l => ({ ...l, val: 0 })), cosp: 0, ircv: 0, sufa: 0, logement: 'aucun', logFixe: 0, pas: 0, autres: 0 };
+  d.mv = { sb: 0, nbi: 0, conj: false, enf: 0, anc: 'metro', ancArr: '', dep: '', nouv: 'metro', nouvArr: '', sejourMois: 36, rangDom: 1, prolongJours: 0, avanceEloi: false, ancSejourMois: 36, ancAvance: false };
+  d.f = { annee: new Date().getFullYear(), terrA: 'metro', terrB: '', changement: '', salA: 0, salB: 0, partsFR: 1, partsNC: 1, chargesNC: 0, reducNC: 0, chargesFR: 0, reducFR: 0, primes: [], fin: '', terrC: 'metro', salC: 0 };
+  return d;
+};
+const reinit = d => { const p = S.p; S = d; S.p = p; $('rzBox').hidden = true; drawProf(); drawLignes(); drawMv(); drawImp(); all(); tab('accueil'); };
+$('rz').onclick = () => { $('rzBox').hidden = !$('rzBox').hidden; };
+$('rzNon').onclick = () => { $('rzBox').hidden = true; };
+$('rzVide').onclick = () => reinit(vide());
+$('rzEx').onclick = () => { const d = def(); reinit(d); calcPrimes(); $('toImpot').click(); $('pMsg').textContent = ''; };
+function all() { calcSolde(); calcPrimes(); calcImp(); }
+function start() {
+  if (matchMedia('(min-width:861px)').matches) $('dLignes').open = true;
+  document.querySelectorAll('nav button[data-t]').forEach(b => b.onclick = () => tab(b.dataset.t));
+  drawProf(); drawLignes(); drawMv(); drawImp(); drawP();
+  if (!S.f.primes.length) { calcPrimes(); $('toImpot').click(); $('pMsg').textContent = ''; }
+  document.querySelectorAll('.tile').forEach(b => b.onclick = () => tab(b.dataset.go));
+  addEventListener('hashchange', () => tab(location.hash.slice(1)));
+  S._boot = 0; all(); tab(location.hash.slice(1) || 'accueil'); S._boot = 1;
+}
+if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
+boot(null);
+}
+</script>
+</body>
+</html>

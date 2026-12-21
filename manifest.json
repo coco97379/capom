@@ -1,0 +1,17 @@
+{
+ "name": "CapOM : solde, primes et impôt outre-mer",
+ "short_name": "CapOM",
+ "start_url": "./",
+ "display": "standalone",
+ "background_color": "#13315C",
+ "theme_color": "#13315C",
+ "lang": "fr",
+ "icons": [
+  {
+   "src": "icon.png",
+   "sizes": "512x512",
+   "type": "image/png",
+   "purpose": "any maskable"
+  }
+ ]
+}
