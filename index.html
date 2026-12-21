@@ -392,9 +392,10 @@ function primes(mv, p = P) {
     push('Indemnité d\'éloignement (ELOI), 1re fraction', d1 < mv.dep ? d1 : mv.dep, fr, 'anc',
       `${r2(mv.sb)} / 30 × ${N.n} × ${dr} / 360, versée jusqu'à 45 jours avant l'arrivée`);
     const fin = addM(mv.nouvArr, mv.sejourMois);
-    push('Indemnité d\'éloignement (ELOI), 2e fraction', mv.avanceEloi ? addM(mv.nouvArr, Math.round(mv.sejourMois / 2)) : addJ(fin, -1), fr, 'nouv',
+    const pj = Math.max(0, +mv.prolongJours || 0), retour = addJ(fin, pj - 1);
+    push('Indemnité d\'éloignement (ELOI), 2e fraction', mv.avanceEloi ? addM(mv.nouvArr, Math.round(mv.sejourMois / 2)) : retour, fr, 'nouv',
       mv.avanceEloi ? 'avance demandée à mi-séjour' : 'versée le mois du retour');
-    if (mv.prolongJours > 0) push('Supplément d\'éloignement (SUPELOI)', addJ(fin, mv.prolongJours), 2 * fr / dr * mv.prolongJours, 'nouv',
+    if (pj > 0) push('Supplément d\'éloignement (SUPELOI)', retour, 2 * fr / dr * pj, 'nouv',
       `(2 fractions / ${dr}) × ${mv.prolongJours} jours de prolongation`);
   }
   return out;
@@ -441,7 +442,7 @@ function expliquer(mv, p = P) {
   if (N.kind === 'COM' && N.n) {
     const x = eloi(mv.nouv, mv.sejourMois, mv.nouvArr, `ELOI : indemnité d'éloignement (${N.nom})`,
       'Versée pour un séjour d\'au moins 3 ans en collectivité. Elle couvre tout le séjour et se paie en 2 fractions égales, pour éviter de tout verser avant de savoir si le séjour ira à son terme.');
-    const d1 = addJ(mv.nouvArr, -45), d2 = mv.avanceEloi ? addM(mv.nouvArr, Math.round(mv.sejourMois / 2)) : addM(mv.nouvArr, mv.sejourMois);
+    const d1 = addJ(mv.nouvArr, -45), d2 = mv.avanceEloi ? addM(mv.nouvArr, Math.round(mv.sejourMois / 2)) : addJ(addM(mv.nouvArr, mv.sejourMois), Math.max(0, +mv.prolongJours || 0) - 1);
     const [r1, n1] = net(x.fr, mv.anc, 'ELOI'), [r2_, n2] = net(x.fr, mv.nouv, 'ELOI');
     x.etapes.push(
       ['1re fraction', `au plus tôt 45 jours avant l'arrivée (${d(d1 < mv.dep ? d1 : mv.dep)}), payée par ${A.nom}`, `${e2(n1)} net`],
@@ -709,7 +710,7 @@ function drawMv() {
     ['dep', 'Départ', 'date'],
     ['ancSejourMois', 'Séjour réglementaire quitté, si COM (mois)', 'number'], ['ancAvance', '2e fraction ELOI déjà avancée (COM quittée)', 'chk'],
     ['nouv', 'Nouvelle affectation', 'sel', v => terrOpts(ALL, v)], ['nouvArr', 'Arrivée', 'date'],
-    ['sejourMois', 'Durée de séjour prévue (mois)', 'number'], ['prolongJours', 'Prolongation au-delà (jours)', 'number'],
+    ['sejourMois', 'Séjour réglementaire (mois, 36 en NC)', 'number'], ['prolongJours', 'Prolongation au-delà du séjour réglementaire (jours)', 'number'],
     ['sb', 'Solde de base (€)', 'number'], ['nbi', 'NBI (€)', 'number'],
     ['conj', 'Marié ou pacsé', 'chk'], ['enf', 'Enfants à charge', 'number'],
     ['rangDom', 'Rang du séjour DOM (1 ou 2)', 'number'], ['avanceEloi', 'Avance ELOI à mi-séjour', 'chk'],
@@ -740,7 +741,7 @@ function calcPrimes() {
 $('toImpot').onclick = () => {
   S.f.primes = S.f.primes.filter(p => !p.auto).concat(lastPrimes.map(x => ({ lib: x.lib.replace(/\s*\(.*\)/, '').replace('Indemnité', 'Ind.'), montant: Math.round(x.imposable), date: x.date, ou: 'auto', etalMois: 0, etalDebut: S.mv.nouvArr, auto: true })));
   if (!S.f.changement) S.f.changement = S.mv.nouvArr;
-  if (T[S.mv.nouv].kind === 'COM') S.f.fin = addM(S.mv.nouvArr, S.mv.sejourMois);
+  if (T[S.mv.nouv].kind === 'COM') S.f.fin = addJ(addM(S.mv.nouvArr, S.mv.sejourMois), Math.max(0, +S.mv.prolongJours || 0));
   $('pMsg').textContent = `${lastPrimes.length} prime(s) ajoutée(s) dans l'onglet Impôt, en net imposable.`;
   drawImp(); calcImp();
 };
