@@ -204,6 +204,7 @@ summary h3::after{content:" — cliquer pour déplier";font-size:12px;font-weigh
 </div>
 </div>
 <div class="read">
+<div id="iSync"></div>
 <div class="sub" id="iYear"></div>
 <div class="big" id="iTot"></div>
 <div class="kpis" id="iKpis"></div>
@@ -750,6 +751,7 @@ function calcSolde() {
   const comp = ALL.map(k => [k, solde({ ...S.prof, terr: k, logement: 'aucun' }).avantPas]);
   const mx = Math.max(...comp.map(c => c[1]));
   $('sBars').innerHTML = comp.map(([k, v]) => `<div class="bar${k === S.prof.terr ? ' on' : ''}"><span>${esc(T[k].nom.replace('Nouvelle-Calédonie', 'NC'))}</span><i style="width:${(v / mx * 100).toFixed(1)}%"></i><span>${eur(v)}</span></div>`).join('');
+  if (S._boot) calcImp();
   save();
 }
 const LOGOPTS = v => [['aucun', 'Aucune'], ['taux', '10 % (logement meublé État)'], ['fixe', 'Montant fixe']].map(([a, b]) => `<option value="${a}"${a === v ? ' selected' : ''}>${b}</option>`).join('');
@@ -763,7 +765,7 @@ function drawP2() {
     ['logement', 'Retenue logement', 'sel', LOGOPTS], ['logFixe', 'Montant logement fixe (€)', 'number'],
   ].concat(T[S.prof.p2.terr] && T[S.prof.p2.terr].kind === 'COM'
     ? [['cosp', 'COSP (€/mois, hors index) · ligne « COMP SPEC SOLDE »', 'number'], ['ircv', 'IRCV (€/mois, hors index) · ligne « IND RESIDENCE CHERTE VIE »', 'number'], ['sufa', 'Supplément familial de solde (SUFA, €)', 'number']]
-    : [['sufa', 'Supplément familial de solde (SUFA, €)', 'number']]), k => { if (k === 'terr') drawP2(); else calcP2(); });
+    : [['sufa', 'Supplément familial de solde (SUFA, €)', 'number']]), k => { if (k === 'terr') drawP2(); else calcP2(); if (S._boot) calcImp(); });
   L2(); drawL('tLignes2', L2());
   calcP2();
 }
@@ -777,7 +779,7 @@ function calcP2() {
   $('p2Kpis').innerHTML = [['Net versé', s.net], ['Net avant impôt', s.avantPas], ['Net imposable', s.imposable]].map(([a, b]) => `<div>${a}<b>${eur(b, 2)}</b></div>`).join('');
   save();
 }
-$('chgSal').addEventListener('change', e => { S.prof.chg = e.target.checked; drawP2(); if (S.prof.chg) $('dLignes2').open = true; save(); });
+$('chgSal').addEventListener('change', e => { S.prof.chg = e.target.checked; drawP2(); if (S.prof.chg) $('dLignes2').open = true; calcImp(); save(); });
 const toImp = w => () => {
   const s = w === 'B' && S.prof.chg ? solde(prof2()) : solde(S.prof);
   if (w === 'B' && S.prof.chg && S.prof.p2.date) S.f.changement = S.prof.p2.date;
@@ -929,7 +931,15 @@ $('tPrimes').addEventListener('change', e => {
 $('tPrimes').addEventListener('click', e => { const i = e.target.dataset.del; if (i != null) { S.f.primes.splice(i, 1); drawPrimesImp(); calcImp(); } });
 $('addPrime').onclick = () => { S.f.primes.push({ lib: 'Prime', montant: 0, date: `${S.f.annee}-01-01`, ou: 'auto', etalMois: 0, etalDebut: '' }); drawPrimesImp(); calcImp(); };
 
+function verifSync() { // l'impôt utilise les salaires envoyés : prévenir s'ils ne correspondent plus à l'onglet Solde
+  const d = [], e2 = x => eur(x, 2);
+  if (S.f.terrA === S.prof.terr) { const v = solde(S.prof).imposable; if (Math.abs(v - (+S.f.salA || 0)) > 1) d.push(`période 1 : ${e2(+S.f.salA || 0)} ici, ${e2(v)} dans l'onglet Solde`); }
+  if (S.prof.chg && S.f.terrB && S.f.terrB === prof2().terr) { const v = solde(prof2()).imposable; if (Math.abs(v - (+S.f.salB || 0)) > 1) d.push(`période 2 : ${e2(+S.f.salB || 0)} ici, ${e2(v)} dans le salaire 2`); }
+  $('iSync').innerHTML = d.length ? `<div class="alert" style="background:#b8860b"><b>Salaires pas à jour</b>Le net imposable utilisé pour l'impôt ne correspond plus à l'onglet Solde (${d.join(' ; ')}). <button class="b" id="iSyncGo" style="margin-top:8px">Reprendre les salaires de l'onglet Solde</button></div>` : '';
+  const g = $('iSyncGo'); if (g) g.onclick = () => $('toAll').click();
+}
 function calcImp() {
+  verifSync();
   const y = +S.f.annee, f = { ...S.f, ...dedAn(y), terrB: S.f.terrB || null, changement: S.f.terrB ? S.f.changement : '' };
   const R = impotAnnee(f, y);
   $('iYear').textContent = `Impôt total sur les revenus ${y}`;
@@ -948,10 +958,11 @@ function calcImp() {
       return `<h3>Polynésie française</h3><p>Pas d'impôt sur le revenu sur les salaires. À la place, la contribution de solidarité territoriale (CST) est prélevée chaque mois sur la solde, selon un barème progressif sur le brut du mois : environ ${eur(cst)} par mois, soit ${eur(cst * m)} sur les ${m.toFixed(1).replace('.', ',')} mois de ${y}. Elle est déjà déduite du net de l'onglet Solde et ne s'ajoute pas à l'impôt ci-dessus.</p><p class="note">Les salaires sont imposables là où le service est fait (convention fiscale France-Polynésie). L'année du départ, seuls les revenus perçus avant le départ sont déclarés en France. Si ta famille reste en métropole, ton domicile fiscal peut y rester : vérifie auprès du centre des impôts.</p>`; })() : '');
   const etal = S.f.primes.some(p => p.etalMois > 0);
   let tA = 0, tS = 0; const recu = [];
-  const netTerr = k => solde({ ...S.prof, terr: k }).avantPas;
+  // Net avant impôt : profil du salaire 1 pour la 1re période de l'année choisie, salaire 2 (si coché) pour son territoire ensuite
+  const netTerr = (k, p1) => (!p1 && S.prof.chg && prof2().terr === k ? solde(prof2()) : solde({ ...S.prof, terr: k })).avantPas;
   const yFin = S.f.terrB && S.f.fin ? +S.f.fin.slice(0, 4) : 0, nAns = Math.min(10, Math.max(yFin ? yFin - y + 1 : 4, 1));
   const annees = Array.from({ length: nAns }, (_, i) => y + i);
-  drawDed(annees), surN = nAns === 1 ? 'sur l\'année' : `sur ${nAns} ans`;
+  drawDed(annees); const surN = nAns === 1 ? 'sur l\'année' : `sur ${nAns} ans`;
   $('iProjT').textContent = nAns === 1 ? `Année ${y}` : `Sur ${nAns} ans (${y}-${y + nAns - 1})`;
   $('iProj').innerHTML = annees.map(a => {
     let fa = a === y ? f : { ...f, ...dedAn(a), terrA: f.terrB || f.terrA, salA: f.terrB ? f.salB : f.salA, terrB: null, changement: '' };
@@ -961,7 +972,7 @@ function calcImp() {
     }
     const r = impotAnnee(fa, a), s = impotAnnee({ ...fa, sansEtalement: true }, a);
     tA += r.total; tS += s.total;
-    const sal = [[fa.terrA, r.mA], [fa.terrB, r.mB]].filter(([k, m]) => k && m > 0).map(([k, m]) => ({ lib: `Salaire ${T[k].nom.replace(/ \(.*\)/, '')} : ${m.toFixed(1).replace('.', ',')} mois × ${eur(netTerr(k))}`, v: m * netTerr(k) }));
+    const sal = [[fa.terrA, r.mA, a === y], [fa.terrB, r.mB, false]].filter(([k, m]) => k && m > 0).map(([k, m, p1]) => ({ lib: `Salaire ${T[k].nom.replace(/ \(.*\)/, '')} : ${m.toFixed(1).replace('.', ',')} mois × ${eur(netTerr(k, p1))}`, v: m * netTerr(k, p1) }));
     const pri = lastPrimes.filter(x => +x.date.slice(0, 4) === a).map(x => ({ lib: x.lib.replace(/^Complément d'indemnité d'installation DOM /, '').replace(/^Indemnité d'éloignement /, '').replace(/^Supplément d'éloignement /, ''), v: x.net }));
     recu.push({ a, sal, pri, imp: r.total, r });
     return `<tr><td>${a}</td><td class="n">${eur(r.fr.imp)}</td><td class="n">${eur(r.nc.imp)}</td><td class="n"><b>${eur(r.total)}</b></td><td class="n">${eur(s.total)}</td></tr>`;
