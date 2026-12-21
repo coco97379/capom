@@ -61,7 +61,7 @@ tr.tot td{font-weight:700;border-top:2px solid var(--ink)}
 .note{font-size:14px;color:var(--mute);margin-top:10px}
 .alert{background:#e8251a;color:#fff;padding:12px 14px;border-radius:4px;margin:0 0 14px;font-size:15px}.alert b{display:block;font-size:16px;margin-bottom:2px}
 input.manq{border:2px solid #e8251a;background:light-dark(#fdecea,#3a1513)}
-.recu{display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:14px}.an{background:var(--panel);padding:14px 16px;border-radius:4px}.an h3{margin:0 0 6px;display:flex;justify-content:space-between;gap:10px}.an h3 span{color:var(--red)}.an .mini{color:var(--ink)}.an .mini li{display:grid;grid-template-columns:minmax(0,1fr) auto}.an .mini li span:first-child{overflow-wrap:anywhere}.an li.t{border-top:1px solid var(--line);margin-top:4px;padding-top:6px;font-weight:600}
+.recu{display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:14px}.an{background:var(--panel);padding:14px 16px;border-radius:4px}.an h3{margin:0 0 6px;display:flex;justify-content:space-between;gap:10px}.an h3 span{color:var(--red)}.an .mini{color:var(--ink)}.an .mini li{display:grid;grid-template-columns:minmax(0,1fr) auto}.an .mini li span:first-child{overflow-wrap:anywhere}.an li.t{border-top:1px solid var(--line);margin-top:4px;padding-top:6px;font-weight:600}.an li.tx{font-size:13px;color:var(--mute)}.an li.t+li.tx{border-top:1px dashed var(--line);margin-top:4px;padding-top:6px}
 .brand{display:flex;gap:14px;align-items:center}.logo{width:60px;height:60px;flex:none}.wm{color:#F2F4F7;font-weight:800;font-size:clamp(32px,5vw,44px);letter-spacing:-.01em;font-family:"Inter Tight",Helvetica,Arial,sans-serif}.wm u{text-decoration:none;position:relative}.wm u::after{content:"";position:absolute;left:2%;right:4%;bottom:-6px;height:5px;border-radius:3px;background:#E63946}.wm span{color:#E63946}.tag{color:#9aa3ad;font-size:16px;font-style:italic;margin-top:10px}
 .top{display:flex;gap:12px;align-items:flex-start;justify-content:space-between}.rz{background:none;border:1px solid #6b747c;color:#fff;font:600 15px Inter,sans-serif;padding:8px 14px;min-height:40px;border-radius:3px;cursor:pointer;align-self:center;flex:none}
 .rzbox{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:12px 0 16px;color:#fff}.rzbox span{flex:1 1 260px}.rzbox .b{background:#e8251a;border-color:#e8251a;color:#fff}.rzbox .b.g{background:none;border-color:#9aa6b1}
@@ -260,6 +260,7 @@ const T = {
 };
 
 const r2 = x => Math.round(x * 100) / 100;
+const tmi = (x, b) => (b.find(([hi]) => x <= hi) || b.at(-1))[1];
 const bareme = (x, b) => { let t = 0, lo = 0; for (const [hi, r] of b) { if (x > lo) t += (Math.min(x, hi) - lo) * r / 100; lo = hi; } return t; };
 
 // ---------- SOLDE MENSUELLE ----------
@@ -563,7 +564,7 @@ function impotAnnee(f, y, p = P) {
   return R;
 }
 
-if (typeof module !== 'undefined') module.exports = { P, T, solde, primes, expliquer, primeNet, impotNC, impotFR, impotAnnee, moisDans, bareme };
+if (typeof module !== 'undefined') module.exports = { P, T, solde, primes, expliquer, primeNet, impotNC, impotFR, impotAnnee, moisDans, bareme, tmi };
 
 </script>
 <script>
@@ -813,7 +814,7 @@ function calcImp() {
     tA += r.total; tS += s.total;
     const sal = [[fa.terrA, r.mA], [fa.terrB, r.mB]].filter(([k, m]) => k && m > 0).map(([k, m]) => ({ lib: `Salaire ${T[k].nom.replace(/ \(.*\)/, '')} : ${m.toFixed(1).replace('.', ',')} mois × ${eur(netTerr(k))}`, v: m * netTerr(k) }));
     const pri = lastPrimes.filter(x => +x.date.slice(0, 4) === a).map(x => ({ lib: x.lib.replace(/^Complément d'indemnité d'installation DOM /, '').replace(/^Indemnité d'éloignement /, '').replace(/^Supplément d'éloignement /, ''), v: x.net }));
-    recu.push({ a, sal, pri, imp: r.total });
+    recu.push({ a, sal, pri, imp: r.total, r });
     return `<tr><td>${a}</td><td class="n">${eur(r.fr.imp)}</td><td class="n">${eur(r.nc.imp)}</td><td class="n"><b>${eur(r.total)}</b></td><td class="n">${eur(s.total)}</td></tr>`;
   }).join('') + `<tr class="tot"><td>${nAns === 1 ? 'Total' : nAns + ' ans'}</td><td></td><td></td><td class="n">${eur(tA)}</td><td class="n">${eur(tS)}</td></tr>`
     + (etal ? `<tr><td colspan="5" class="note">${tA < tS ? `Étaler fait économiser ${eur(tS - tA)} ${surN}.` : tA > tS ? `Ne pas étaler fait économiser ${eur(tA - tS)} ${surN}.` : 'Même total avec ou sans étalement.'}</td></tr>` : '');
@@ -821,12 +822,21 @@ function calcImp() {
   const gS = recu.reduce((t, r) => t + st(r.sal), 0), gP = recu.reduce((t, r) => t + st(r.pri), 0), gI = recu.reduce((t, r) => t + r.imp, 0);
   $('iRecuTot').innerHTML = [[`Total perçu ${recu[0].a}-${recu.at(-1).a}`, gS + gP, 1], ['dont salaires', gS], ['dont primes', gP], ['Impôts', -gI], ['Reste après impôt', gS + gP - gI, 1]]
     .map(([l, v, b]) => `<div>${l}<b${b ? ' style="color:var(--red);font-size:28px"' : ''}>${eur(v)}</b></div>`).join('');
-  $('iRecu').innerHTML = recu.map(({ a, sal, pri, imp }) => {
-    const tot = st(sal) + st(pri);
+  $('iRecu').innerHTML = recu.map(({ a, sal, pri, imp, r }) => {
+    const tot = st(sal) + st(pri), pc = x => (Math.round(x * 10) / 10).toLocaleString('fr-FR') + ' %';
+    const pf = S.f.partsFR || 1, pn = S.f.partsNC || 1, rv = r.FR + r.NC;
+    const met = impotFR(rv, { parts: pf, charges: S.f.chargesFR, reductions: S.f.reducFR });
+    const taux = [
+      r.FR ? [`Taux France${r.dom ? ' (avec réfaction DOM)' : ''} : ${eur(r.fr.imp)} sur ${eur(r.FR)}`, pc(r.fr.imp / r.FR * 100) + ', tranche ' + tmi(r.fr.rni / pf, P.frBareme) + ' %'] : null,
+      r.NC ? [`Taux NC : ${eur(r.nc.imp)} sur ${eur(r.NC)}`, pc(r.nc.imp / r.NC * 100) + ', tranche ' + tmi(r.nc.xr / pn, P.ncBareme) + ' %'] : null,
+      r.FR && r.NC ? [`Taux global : ${eur(imp)} sur ${eur(rv)}`, pc(imp / rv * 100)] : null,
+      rv ? [`Si tout était imposé en métropole : ${eur(met.imp)}`, pc(met.imp / rv * 100) + ', tranche ' + tmi(met.rni / pf, P.frBareme) + ' %'] : null,
+    ].filter(Boolean);
     return `<div class="an"><h3>${a}<span>${eur(tot)}</span></h3>
 <ul class="mini">${sal.map(x => `<li><span>${esc(x.lib)}</span><span>${eur(x.v)}</span></li>`).join('')}
 ${pri.map(x => `<li><span>Prime ${esc(x.lib)}</span><span>${eur(x.v)}</span></li>`).join('')}
 <li class="t"><span>Impôt sur les revenus ${a}</span><span>− ${eur(imp)}</span></li>
+${taux.map(([l, v]) => `<li class="tx"><span>${l}</span><span>${v}</span></li>`).join('')}
 <li class="t"><span>Reste après impôt</span><span>${eur(tot - imp)}</span></li></ul></div>`;
   }).join('');
   save();
