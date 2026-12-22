@@ -201,7 +201,7 @@ summary h3::after{content:" — cliquer pour déplier";font-size:12px;font-weigh
 <div id="pExp"></div>
 <div class="row"><button class="b" id="toImpot">Envoyer ces primes dans l'onglet Impôt</button></div>
 <p class="note" id="pMsg"></p>
-<div class="warn">Retenues estimées : CSG et CRDS (9,53 %) pour une prime payée en France ou dans un DOM, CCS 2 % et RUAMM 1,25 % en Nouvelle-Calédonie. La 1re fraction de l'ELOI peut tomber sur la dernière paie de l'ancienne affectation, donc être imposée en France.</div>
+<div class="warn">Retenues estimées : CSG et CRDS (9,53 %) pour une prime payée en France ou dans un DOM, CCS 2 % et RUAMM 1,25 % en Nouvelle-Calédonie. L'ELOI de Nouvelle-Calédonie (les deux fractions et le supplément) est imposée en NC même si elle est payée sur la dernière paie de l'ancienne affectation : jamais en métropole (dépliant DSF).</div>
 </section>
 
 <section id="impot" role="tabpanel" hidden>
@@ -408,7 +408,7 @@ const addM = (s, m) => { const d = dt(s); d.setUTCMonth(d.getUTCMonth() + m); re
 function primes(mv, p = P) {
   const out = [], A = T[mv.anc], N = T[mv.nouv];
   const base = mv.sb + (mv.nbi || 0), fam = (c, e) => (mv.conj ? c : 0) + (mv.enf || 0) * e;
-  const push = (lib, date, brut, payeur, detail) => out.push({ lib, date, brut: r2(brut), payeur, detail });
+  const push = (lib, date, brut, payeur, detail, com) => out.push({ lib, date, brut: r2(brut), payeur, detail, com });
   // Départ de l'ancienne affectation
   if (A.kind === 'DOM') {
     const tot = jours(mv.ancArr, mv.dep), sup = tot - 730;
@@ -429,10 +429,10 @@ function primes(mv, p = P) {
     const dr = Math.min(Math.round((mv.ancSejourMois || 36) * 30), p.eloiMaxJours);
     const fr = mv.sb / 30 * A.n * dr / 360 * (1 + fam(p.eloiConj, p.eloiEnf) / 100);
     if (!mv.ancAvance) push('Indemnité d\'éloignement (ELOI), 2e fraction', mv.dep, fr, 'anc',
-      `${r2(mv.sb)} / 30 × ${A.n} × ${dr} / 360, versée le mois du retour`);
+      `${r2(mv.sb)} / 30 × ${A.n} × ${dr} / 360, versée le mois du retour`, mv.anc);
     const reel = jours(mv.ancArr, mv.dep), exces = reel - dr;
     if (exces > 0) push('Supplément d\'éloignement (SUPELOI)', mv.dep, 2 * fr / dr * exces, 'anc',
-      `(2 fractions / ${dr}) × ${exces} jours au-delà du séjour réglementaire (séjour de ${reel} jours)`);
+      `(2 fractions / ${dr}) × ${exces} jours au-delà du séjour réglementaire (séjour de ${reel} jours)`, mv.anc);
   }
   // Arrivée dans la nouvelle affectation
   if (N.kind === 'DOM') {
@@ -448,13 +448,13 @@ function primes(mv, p = P) {
     const ep = mv.sb / 30 * N.n * dr / 360, fr = ep * (1 + fam(p.eloiConj, p.eloiEnf) / 100);
     const d1 = addJ(mv.nouvArr, -45);
     push('Indemnité d\'éloignement (ELOI), 1re fraction', d1 < mv.dep ? d1 : mv.dep, fr, 'anc',
-      `${r2(mv.sb)} / 30 × ${N.n} × ${dr} / 360, versée jusqu'à 45 jours avant l'arrivée`);
+      `${r2(mv.sb)} / 30 × ${N.n} × ${dr} / 360, versée jusqu'à 45 jours avant l'arrivée`, mv.nouv);
     const fin = addM(mv.nouvArr, mv.sejourMois);
     const pj = Math.max(0, +mv.prolongJours || 0), retour = addJ(fin, pj - 1);
     push('Indemnité d\'éloignement (ELOI), 2e fraction', mv.avanceEloi ? addM(mv.nouvArr, Math.round(mv.sejourMois / 2)) : retour, fr, 'nouv',
-      mv.avanceEloi ? 'avance demandée à mi-séjour' : 'versée le mois du retour');
+      mv.avanceEloi ? 'avance demandée à mi-séjour' : 'versée le mois du retour', mv.nouv);
     if (pj > 0) push('Supplément d\'éloignement (SUPELOI)', retour, 2 * fr / dr * pj, 'nouv',
-      `(2 fractions / ${dr}) × ${mv.prolongJours} jours de prolongation`);
+      `(2 fractions / ${dr}) × ${mv.prolongJours} jours de prolongation`, mv.nouv);
   }
   // IMGM, « prime rideaux » (décret 2020-1654) : T × N × P² / (P² + 2), N = rang de la mobilité (plafond 9), P = personnes du foyer fiscal
   const im = imgm(mv, p);
@@ -515,7 +515,7 @@ function expliquer(mv, p = P) {
       ['1re fraction', `au plus tôt 45 jours avant l'arrivée (${d(d1 < mv.dep ? d1 : mv.dep)}), payée par ${A.nom}`, `${e2(n1)} net`],
       ['2e fraction', mv.avanceEloi ? `avance demandée à mi-séjour (${d(d2)})` : `le mois du retour (${d(d2)}), ou en avance à mi-séjour sur demande`, `${e2(n2)} net`]);
     if (mv.prolongJours > 0) x.etapes.push(['Supplément (SUPELOI)', `(2 fractions / ${x.dr} jours) × ${mv.prolongJours} jours de prolongation`, e2(2 * x.fr / x.dr * mv.prolongJours)]);
-    x.fin = 'La 1re fraction tombe souvent sur la dernière paie de l\'ancienne affectation : elle est alors imposée là-bas, pas en Nouvelle-Calédonie.';
+    x.fin = T[mv.nouv].fisc === 'NC' ? 'Imposition : l\'ELOI de Nouvelle-Calédonie est imposable en totalité en NC, même versée avant le départ ou après le retour (dépliant DSF « Vous arrivez / vous quittez la NC ») ; jamais en métropole. Elle peut être étalée sur la durée qu\'elle rémunère.' : 'La 1re fraction tombe souvent sur la dernière paie de l\'ancienne affectation.';
     out.push(x);
   }
   if (A.kind === 'COM' && A.n) {
@@ -622,7 +622,8 @@ function impotAnnee(f, y, p = P) {
   if (f.terrB) ajoute(f.terrB, `Salaires ${T[f.terrB].nom} (${mB.toFixed(2)} mois)`, f.salB * mB);
   for (const pr of f.primes || []) {
     if (!pr.montant || !pr.date) continue;
-    const quoi = (pr.ou === 'A' ? f.terrA : pr.ou === 'B' ? f.terrB : (f.changement && pr.date >= f.changement ? f.terrB : f.terrA)) || f.terrA;
+    // pr.terr : territoire d'imposition imposé par la règle (ELOI de NC : toujours imposée en NC, dépliant DSF « Vous arrivez / vous quittez la NC »)
+    const quoi = (pr.ou === 'A' ? f.terrA : pr.ou === 'B' ? f.terrB : pr.terr && T[pr.terr] ? pr.terr : (f.changement && pr.date >= f.changement ? f.terrB : f.terrA)) || f.terrA;
     const nc = terrFisc(quoi) === 'NC', etal = !f.sansEtalement && nc && pr.etalMois > 0;
     if (!etal) { if (pr.date.slice(0, 4) == y) ajoute(quoi, pr.lib, +pr.montant, pr.q0xx); continue; }
     const d0 = pr.etalDebut || pr.date, d1 = addM(d0, pr.etalMois);
@@ -933,7 +934,7 @@ function primesRetour() {
 function syncAuto() {
   const old = {}; S.f.primes.filter(p => p.auto).forEach(p => old[p.lib] = p);
   const neu = lastPrimes.concat(primesRetour()).map(x => { const lib = x.lib.replace(/\s*\(.*\)/, '').replace('Indemnité', 'Ind.'), o = old[lib] || {};
-    return { lib, montant: Math.round(x.imposable), date: x.date, ou: o.ou || 'auto', etalMois: o.etalMois || 0, etalDebut: o.etalDebut || S.mv.nouvArr, q0xx: !!o.q0xx, auto: true }; });
+    return { lib, montant: Math.round(x.imposable), date: x.date, terr: x.com && T[x.com] && T[x.com].fisc === 'NC' ? x.com : undefined, ou: o.ou || 'auto', etalMois: o.etalMois || 0, etalDebut: o.etalDebut || S.mv.nouvArr, q0xx: !!o.q0xx, auto: true }; });
   const avant = JSON.stringify(S.f.primes.filter(p => p.auto));
   S.f.primes = S.f.primes.filter(p => !p.auto).concat(neu);
   if (S._boot && JSON.stringify(neu) !== avant) { drawImp(); calcImp(); }
@@ -975,7 +976,7 @@ $('tDed').addEventListener('input', e => {
   S.f.ded ||= {}; S.f.ded[a] = { ...dedAn(a), [t.dataset.k]: t.value === '' ? 0 : +t.value }; calcImp();
 });
 const dedAn = a => ({ chargesNC: 0, reducNC: 0, sante6DD: 0, chargesFR: 0, reducFR: 0, ...((S.f.ded || {})[a] || {}) });
-const fiscPrime = pr => { const f = S.f, ch = f.terrB ? f.changement : ''; if (f.terrB && f.fin && pr.date >= f.fin && pr.ou === 'auto') { const c = T[f.terrC || 'metro']; return (c && c.fisc) || 'FR'; } const k = (pr.ou === 'A' ? f.terrA : pr.ou === 'B' ? f.terrB : (ch && pr.date >= ch ? f.terrB : f.terrA)) || f.terrA; return (T[k] && T[k].fisc) || 'FR'; };
+const fiscPrime = pr => { const f = S.f, ch = f.terrB ? f.changement : ''; if (pr.ou === 'auto' && pr.terr && T[pr.terr]) return T[pr.terr].fisc || 'FR'; if (f.terrB && f.fin && pr.date >= f.fin && pr.ou === 'auto') { const c = T[f.terrC || 'metro']; return (c && c.fisc) || 'FR'; } const k = (pr.ou === 'A' ? f.terrA : pr.ou === 'B' ? f.terrB : (ch && pr.date >= ch ? f.terrB : f.terrA)) || f.terrA; return (T[k] && T[k].fisc) || 'FR'; };
 function drawPrimesImp() {
   $('tPrimes').innerHTML = S.f.primes.map((p, i) => `<tr>
 <td><input data-i="${i}" data-k="lib" value="${esc(p.lib)}" aria-label="Libellé" style="min-width:13em"></td>
