@@ -236,7 +236,7 @@ summary h3::after{content:" — cliquer pour déplier";font-size:12px;font-weigh
 <h3>Primes et revenus ponctuels (net imposable)</h3>
 <div class="scroll"><table class="edit stack"><thead><tr><th>Libellé</th><th class="n">Montant €</th><th>Date versement</th><th>Imposée</th><th>Étaler sur (mois, NC)</th><th>À partir du</th><th>0XX (France)</th><th></th></tr></thead><tbody id="tPrimes"></tbody></table></div>
 <div class="row"><button class="b g" id="addPrime">Ajouter une prime</button></div>
-<p class="note">« Imposée : auto » suit la date de versement. L'étalement ne vaut qu'en Nouvelle-Calédonie (prorata des mois couverts dans chaque année). Laisser 0 pour tout déclarer l'année du versement.</p>
+<p class="note">« Imposée : auto » suit la date de versement. L'étalement ne vaut qu'en Nouvelle-Calédonie (prorata des mois couverts dans chaque année). Laisser 0 pour tout déclarer l'année du versement. « Imposée : France / NC » force le lieu de déclaration, toutes années confondues ; la case 0XX apparaît dès qu'une prime est déclarée en France. Règle DSF : l'ELOI de NC est imposable en NC (réglage « auto »).</p>
 <h2>Sommes perçues par année</h2>
 <p class="sub">Salaires nets avant impôt (onglet Solde, appliqué à chaque territoire) et primes nettes, de l'année choisie jusqu'à l'année de fin du séjour (séjour réglementaire + prolongation, onglet Primes). Le salaire après le séjour reprend ton profil dans le territoire choisi.</p>
 <div class="kpis" id="iRecuTot"></div>
@@ -623,7 +623,9 @@ function impotAnnee(f, y, p = P) {
   for (const pr of f.primes || []) {
     if (!pr.montant || !pr.date) continue;
     // pr.terr : territoire d'imposition imposé par la règle (ELOI de NC : toujours imposée en NC, dépliant DSF « Vous arrivez / vous quittez la NC »)
-    const quoi = (pr.ou === 'A' ? f.terrA : pr.ou === 'B' ? f.terrB : pr.terr && T[pr.terr] ? pr.terr : (f.changement && pr.date >= f.changement ? f.terrB : f.terrA)) || f.terrA;
+    // pr.ou 'FR' / 'NC' : déclarée là où l'agent le choisit, quelle que soit la date
+    const fz = (fisc, defaut) => [f.terrA, f.terrB].find(k => k && T[k] && T[k].fisc === fisc) || defaut;
+    const quoi = (pr.ou === 'FR' ? fz('FR', 'metro') : pr.ou === 'NC' ? fz('NC', 'ncgn') : pr.ou === 'A' ? f.terrA : pr.ou === 'B' ? f.terrB : pr.terr && T[pr.terr] ? pr.terr : (f.changement && pr.date >= f.changement ? f.terrB : f.terrA)) || f.terrA;
     const nc = terrFisc(quoi) === 'NC', etal = !f.sansEtalement && nc && pr.etalMois > 0;
     if (!etal) { if (pr.date.slice(0, 4) == y) ajoute(quoi, pr.lib, +pr.montant, pr.q0xx); continue; }
     const d0 = pr.etalDebut || pr.date, d1 = addM(d0, pr.etalMois);
@@ -977,13 +979,13 @@ $('tDed').addEventListener('input', e => {
   S.f.ded ||= {}; S.f.ded[a] = { ...dedAn(a), [t.dataset.k]: t.value === '' ? 0 : +t.value }; calcImp();
 });
 const dedAn = a => ({ chargesNC: 0, reducNC: 0, sante6DD: 0, chargesFR: 0, reducFR: 0, ...((S.f.ded || {})[a] || {}) });
-const fiscPrime = pr => { const f = S.f, ch = f.terrB ? f.changement : ''; if (pr.ou === 'auto' && pr.terr && T[pr.terr]) return T[pr.terr].fisc || 'FR'; if (f.terrB && f.fin && pr.date >= f.fin && pr.ou === 'auto') { const c = T[f.terrC || 'metro']; return (c && c.fisc) || 'FR'; } const k = (pr.ou === 'A' ? f.terrA : pr.ou === 'B' ? f.terrB : (ch && pr.date >= ch ? f.terrB : f.terrA)) || f.terrA; return (T[k] && T[k].fisc) || 'FR'; };
+const fiscPrime = pr => { const f = S.f, ch = f.terrB ? f.changement : ''; if (pr.ou === 'FR' || pr.ou === 'NC') return pr.ou; if (pr.ou === 'auto' && pr.terr && T[pr.terr]) return T[pr.terr].fisc || 'FR'; if (f.terrB && f.fin && pr.date >= f.fin && pr.ou === 'auto') { const c = T[f.terrC || 'metro']; return (c && c.fisc) || 'FR'; } const k = (pr.ou === 'A' ? f.terrA : pr.ou === 'B' ? f.terrB : (ch && pr.date >= ch ? f.terrB : f.terrA)) || f.terrA; return (T[k] && T[k].fisc) || 'FR'; };
 function drawPrimesImp() {
   $('tPrimes').innerHTML = S.f.primes.map((p, i) => `<tr>
 <td><input data-i="${i}" data-k="lib" value="${esc(p.lib)}" aria-label="Libellé" style="min-width:13em"></td>
 <td><input data-i="${i}" data-k="montant" type="number" step="any" inputmode="decimal" value="${esc(p.montant)}" style="width:7em" aria-label="Montant"></td>
 <td><input data-i="${i}" data-k="date" type="date" value="${esc(p.date)}" aria-label="Date"></td>
-<td><select data-i="${i}" data-k="ou" aria-label="Imposée" style="min-width:7.5em"><option value="auto"${p.ou === 'auto' ? ' selected' : ''}>auto</option><option value="A"${p.ou === 'A' ? ' selected' : ''}>période 1</option><option value="B"${p.ou === 'B' ? ' selected' : ''}>période 2</option></select></td>
+<td><select data-i="${i}" data-k="ou" aria-label="Imposée" style="min-width:7.5em"><option value="auto"${p.ou === 'auto' ? ' selected' : ''}>auto</option><option value="A"${p.ou === 'A' ? ' selected' : ''}>période 1</option><option value="B"${p.ou === 'B' ? ' selected' : ''}>période 2</option><option value="FR"${p.ou === 'FR' ? ' selected' : ''}>France</option><option value="NC"${p.ou === 'NC' ? ' selected' : ''}>NC</option></select></td>
 <td><input data-i="${i}" data-k="etalMois" type="number" min="0" value="${esc(p.etalMois)}" style="width:5em" aria-label="Étalement"></td>
 <td><input data-i="${i}" data-k="etalDebut" type="date" value="${esc(p.etalDebut)}" aria-label="Début"></td>
 <td>${fiscPrime(p) === 'FR' ? `<label class="chk"><input type="checkbox" data-i="${i}" data-k="q0xx"${p.q0xx ? ' checked' : ''}> 0XX</label>` : '<span class="sub">imposée en NC</span>'}</td>
