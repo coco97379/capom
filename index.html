@@ -221,7 +221,7 @@ summary h3::after{content:" — cliquer pour déplier";font-size:12px;font-weigh
 </details>
 <h3>Déductions par année</h3>
 <p class="note" style="margin-top:0">À remplir pour chaque année concernée (assurance-vie, dons…) : une case vide compte pour 0. N est l'année des revenus choisie en haut. Charges : montants déduits du revenu (assurance-vie en NC). Réductions : montants retirés de l'impôt (dons…).</p>
-<div class="scroll"><table class="ded"><thead><tr><th>Année</th><th class="n">Charges NC (€)</th><th class="n">Réduction NC (€)</th><th class="n">Charges France (€)</th><th class="n">Réduction France (€)</th></tr></thead><tbody id="tDed"></tbody></table></div>
+<div class="scroll"><table class="ded"><thead><tr><th>Année</th><th class="n">Charges NC (€)</th><th class="n">Réduction NC (€)</th><th class="n">Charges France (€)<br><small>ex. case 6DD</small></th><th class="n">Réduction France (€)<br><small>ex. ménage 7DB : 50 % payé</small></th></tr></thead><tbody id="tDed"></tbody></table></div>
 <p class="note">Salaires : net imposable mensuel (ligne « Net imposable » de l'onglet Solde). La période 2 commence à la date de changement.</p>
 </div>
 </div>
@@ -234,7 +234,7 @@ summary h3::after{content:" — cliquer pour déplier";font-size:12px;font-weigh
 </div>
 </div>
 <h3>Primes et revenus ponctuels (net imposable)</h3>
-<div class="scroll"><table class="edit stack"><thead><tr><th>Libellé</th><th class="n">Montant €</th><th>Date versement</th><th>Imposée</th><th>Étaler sur (mois, NC)</th><th>À partir du</th><th></th></tr></thead><tbody id="tPrimes"></tbody></table></div>
+<div class="scroll"><table class="edit stack"><thead><tr><th>Libellé</th><th class="n">Montant €</th><th>Date versement</th><th>Imposée</th><th>Étaler sur (mois, NC)</th><th>À partir du</th><th>0XX (France)</th><th></th></tr></thead><tbody id="tPrimes"></tbody></table></div>
 <div class="row"><button class="b g" id="addPrime">Ajouter une prime</button></div>
 <p class="note">« Imposée : auto » suit la date de versement. L'étalement ne vaut qu'en Nouvelle-Calédonie (prorata des mois couverts dans chaque année). Laisser 0 pour tout déclarer l'année du versement.</p>
 <h2>Sommes perçues par année</h2>
@@ -554,15 +554,19 @@ function impotNC(naEur, o = {}, p = P) {
 function impotFR(rev, o = {}, p = P) {
   const parts = o.parts || 1;
   const frais = rev > 0 ? Math.min(Math.max(rev * p.frFrais / 100, Math.min(p.frFraisMin, rev)), p.frFraisMax) : 0;
+  // o.exc : revenus exceptionnels compris dans rev, déclarés en 0XX (système du quotient, art. 163-0 A CGI, coefficient 4)
+  const exc = Math.min(o.exc || 0, rev), B = r => bareme(Math.max(0, r) / parts, p.frBareme) * parts;
   const rni = Math.max(0, rev - frais - (o.charges || 0));
-  const brut = bareme(rni / parts, p.frBareme) * parts;
+  const rniExc = rev > 0 ? rni * exc / rev : 0, rniOrd = rni - rniExc;
+  const brutSans = B(rni);
+  const brut = exc ? Math.min(brutSans, B(rniOrd) + 4 * (B(rniOrd + rniExc / 4) - B(rniOrd))) : brutSans;
   const partDom = rev > 0 ? Math.min(1, (o.revDom || 0) / rev) : 0;
   const ref = o.ref ? Math.min(brut * o.ref[0] / 100 * partDom, o.ref[1]) : 0;
   const apres = brut - ref;
   const plaf = p.decotePlafond * (parts >= 2 ? 1.653 : 1);
   const decote = Math.min(apres, Math.max(0, plaf - apres * p.decoteTaux / 100));
   const imp = Math.max(0, apres - decote - (o.reductions || 0));
-  return { frais: r2(frais), rni: r2(rni), brut: r2(brut), ref: r2(ref), decote: r2(decote), imp: r2(imp) };
+  return { frais: r2(frais), rni: r2(rni), rniExc: r2(rniExc), brutSans: r2(brutSans), brut: r2(brut), ref: r2(ref), decote: r2(decote), imp: r2(imp) };
 }
 
 // Mois (fractionnaires) d'une période [a, b[ comprise dans l'année y
@@ -588,11 +592,12 @@ function impotAnnee(f, y, p = P) {
   const perA = ch ? [deb, ch < fin ? ch : fin] : (f.changement && f.changement <= deb ? null : [deb, fin]);
   const perB = f.changement ? [ch || deb, fin] : null;
   const mA = perA ? moisDans(perA[0], perA[1], y) : 0, mB = perB && perB[0] < fin ? moisDans(perB[0], perB[1], y) : 0;
-  const R = { FR: 0, NC: 0, PF: 0, dom: 0, lignes: [] };
+  const R = { FR: 0, NC: 0, PF: 0, dom: 0, exc: 0, lignes: [] };
   const terrFisc = k => (T[k] && T[k].fisc) || 'FR';
-  const ajoute = (terrKey, lib, m) => {
+  const ajoute = (terrKey, lib, m, q) => {
     if (!m) return;
     const fz = terrFisc(terrKey);
+    if (q && fz === 'FR') { R.exc += m; lib += ' · 0XX'; }
     R[fz] += m; if (T[terrKey].kind === 'DOM' || terrKey === 'mayotte') R.dom += m;
     R.lignes.push({ lib, terr: T[terrKey].nom, fisc: fz, montant: r2(m) });
   };
@@ -602,7 +607,7 @@ function impotAnnee(f, y, p = P) {
     if (!pr.montant || !pr.date) continue;
     const quoi = (pr.ou === 'A' ? f.terrA : pr.ou === 'B' ? f.terrB : (f.changement && pr.date >= f.changement ? f.terrB : f.terrA)) || f.terrA;
     const nc = terrFisc(quoi) === 'NC', etal = !f.sansEtalement && nc && pr.etalMois > 0;
-    if (!etal) { if (pr.date.slice(0, 4) == y) ajoute(quoi, pr.lib, +pr.montant); continue; }
+    if (!etal) { if (pr.date.slice(0, 4) == y) ajoute(quoi, pr.lib, +pr.montant, pr.q0xx); continue; }
     const d0 = pr.etalDebut || pr.date, d1 = addM(d0, pr.etalMois);
     // part de l'année ; une part couvrant des années antérieures au versement reste sur l'année du versement
     const py = +pr.date.slice(0, 4);
@@ -612,9 +617,10 @@ function impotAnnee(f, y, p = P) {
     if (part > 0) ajoute(quoi, `${pr.lib} (étalée : ${(part * pr.etalMois).toFixed(1)} / ${pr.etalMois} mois)`, pr.montant * part);
   }
   const refTerr = [f.terrA, f.terrB].map(k => k && T[k]).find(t => t && t.ref && t.fisc === 'FR');
-  R.fr = impotFR(R.FR, { parts: f.partsFR, charges: f.chargesFR, reductions: f.reducFR, revDom: R.dom, ref: refTerr && refTerr.ref }, p);
+  R.fr = impotFR(R.FR, { exc: R.exc, parts: f.partsFR, charges: f.chargesFR, reductions: f.reducFR, revDom: R.dom, ref: refTerr && refTerr.ref }, p);
   R.nc = impotNC(R.NC, { parts: f.partsNC, charges: Math.min(f.chargesNC || 0, Infinity), reductions: f.reducNC }, p);
-  if (!R.FR) R.fr.imp = 0;
+  R.frSans = R.exc ? impotFR(R.FR, { parts: f.partsFR, charges: f.chargesFR, reductions: f.reducFR, revDom: R.dom, ref: refTerr && refTerr.ref }, p) : R.fr;
+  if (!R.FR) R.fr.imp = 0, R.frSans.imp = 0;
   if (!R.NC) R.nc.imp = 0, R.nc.impXpf = 0;
   R.total = r2(R.fr.imp + R.nc.imp);
   R.mA = mA; R.mB = mB;
@@ -899,7 +905,7 @@ function calcPrimes() {
 function syncAuto() {
   const old = {}; S.f.primes.filter(p => p.auto).forEach(p => old[p.lib] = p);
   const neu = lastPrimes.map(x => { const lib = x.lib.replace(/\s*\(.*\)/, '').replace('Indemnité', 'Ind.'), o = old[lib] || {};
-    return { lib, montant: Math.round(x.imposable), date: x.date, ou: o.ou || 'auto', etalMois: o.etalMois || 0, etalDebut: o.etalDebut || S.mv.nouvArr, auto: true }; });
+    return { lib, montant: Math.round(x.imposable), date: x.date, ou: o.ou || 'auto', etalMois: o.etalMois || 0, etalDebut: o.etalDebut || S.mv.nouvArr, q0xx: !!o.q0xx, auto: true }; });
   const avant = JSON.stringify(S.f.primes.filter(p => p.auto));
   S.f.primes = S.f.primes.filter(p => !p.auto).concat(neu);
   if (S._boot && JSON.stringify(neu) !== avant) { drawImp(); calcImp(); }
@@ -941,6 +947,7 @@ $('tDed').addEventListener('input', e => {
   S.f.ded ||= {}; S.f.ded[a] = { ...dedAn(a), [t.dataset.k]: t.value === '' ? 0 : +t.value }; calcImp();
 });
 const dedAn = a => ({ chargesNC: 0, reducNC: 0, chargesFR: 0, reducFR: 0, ...((S.f.ded || {})[a] || {}) });
+const fiscPrime = pr => { const f = S.f, ch = f.terrB ? f.changement : ''; const k = (pr.ou === 'A' ? f.terrA : pr.ou === 'B' ? f.terrB : (ch && pr.date >= ch ? f.terrB : f.terrA)) || f.terrA; return (T[k] && T[k].fisc) || 'FR'; };
 function drawPrimesImp() {
   $('tPrimes').innerHTML = S.f.primes.map((p, i) => `<tr>
 <td><input data-i="${i}" data-k="lib" value="${esc(p.lib)}" aria-label="Libellé" style="min-width:13em"></td>
@@ -949,11 +956,12 @@ function drawPrimesImp() {
 <td><select data-i="${i}" data-k="ou" aria-label="Imposée" style="min-width:7.5em"><option value="auto"${p.ou === 'auto' ? ' selected' : ''}>auto</option><option value="A"${p.ou === 'A' ? ' selected' : ''}>période 1</option><option value="B"${p.ou === 'B' ? ' selected' : ''}>période 2</option></select></td>
 <td><input data-i="${i}" data-k="etalMois" type="number" min="0" value="${esc(p.etalMois)}" style="width:5em" aria-label="Étalement"></td>
 <td><input data-i="${i}" data-k="etalDebut" type="date" value="${esc(p.etalDebut)}" aria-label="Début"></td>
+<td>${fiscPrime(p) === 'FR' ? `<label class="chk"><input type="checkbox" data-i="${i}" data-k="q0xx"${p.q0xx ? ' checked' : ''}> 0XX</label>` : '<span class="sub">imposée en NC</span>'}</td>
 <td><button class="x" data-del="${i}" aria-label="Supprimer">×</button></td></tr>`).join('');
 }
 $('tPrimes').addEventListener('change', e => {
   const t = e.target, i = t.dataset.i; if (i == null) return;
-  const k = t.dataset.k; S.f.primes[i][k] = (k === 'montant' || k === 'etalMois') ? +t.value : t.value; calcImp();
+  const k = t.dataset.k; S.f.primes[i][k] = k === 'q0xx' ? t.checked : (k === 'montant' || k === 'etalMois') ? +t.value : t.value; if (k === 'date' || k === 'ou') drawPrimesImp(); calcImp();
 });
 $('tPrimes').addEventListener('click', e => { const i = e.target.dataset.del; if (i != null) { S.f.primes.splice(i, 1); drawPrimesImp(); calcImp(); } });
 $('addPrime').onclick = () => { S.f.primes.push({ lib: 'Prime', montant: 0, date: `${S.f.annee}-01-01`, ou: 'auto', etalMois: 0, etalDebut: '' }); drawPrimesImp(); calcImp(); };
@@ -993,11 +1001,12 @@ function calcImp() {
     .map(([a, b]) => `<div>${a}<b>${eur(b)}</b></div>`).join('');
   const L = R.lignes.map(l => `<tr><td>${esc(l.lib)}</td><td>${l.fisc === 'NC' ? 'NC' : l.fisc === 'PF' ? 'Polynésie (non imposé)' : 'France'}</td><td class="n">${eur(l.montant)}</td></tr>`).join('');
   const x = P.xpf, n = R.nc, fr = R.fr;
-  const fRows = [['Revenus imposés en France', R.FR], ['Frais professionnels (10 %)', -fr.frais], ['Revenu net imposable', fr.rni], ['Impôt au barème', fr.brut], ['Réfaction DOM', -fr.ref], ['Décote', -fr.decote], ['Impôt France', fr.imp, 1]];
+  const fRows = [['Revenus imposés en France', R.FR], ['Frais professionnels (10 %)', -fr.frais], ['Revenu net imposable', fr.rni], [R.exc ? 'Impôt au barème, avec quotient 0XX' : 'Impôt au barème', fr.brut], ['Réfaction DOM', -fr.ref], ['Décote', -fr.decote], ['Impôt France', fr.imp, 1]]
+    .concat(R.exc ? [['Sans le 0XX, l\'impôt France serait de', R.frSans.imp], ['Gain du 0XX', R.frSans.imp - fr.imp, 1]] : []);
   const nRows = [['Revenus imposés en NC', R.NC], ['Déduction 10 % (plafond 800 000 F)', -n.ded / x], ['Abattement 20 % et charges', -(n.rbg - n.x) / x], ['Revenu imposable', n.x / x], ['Impôt au barème', n.brut / x], ['Réduction redistributive', -n.red / x], ['Impôt NC', n.imp, 1]];
   const tb = rows => `<table><tbody>${rows.map(([a, b, t]) => `<tr${t ? ' class="tot"' : ''}><td>${a}</td><td class="n">${eur(b)}</td></tr>`).join('')}</tbody></table>`;
   $('iDet').innerHTML = `<h3>Revenus retenus</h3><table><thead><tr><th>Revenu</th><th>Imposé en</th><th class="n">Montant</th></tr></thead><tbody>${L}</tbody></table>`
-    + (R.FR ? `<h3>France</h3>${tb(fRows)}` : '') + (R.NC ? `<h3>Nouvelle-Calédonie</h3>${tb(nRows)}<p class="note">Soit ${n.impXpf.toLocaleString('fr-FR')} F CFP. Pas de prélèvement à la source en NC : déclaration au 31 mars, impôt payé l'année suivante.</p>` : '')
+    + (R.FR ? `<h3>France</h3>${tb(fRows)}` + (R.exc ? `<p class="note">0XX (revenus exceptionnels, système du quotient) : l'impôt est calculé sur les revenus ordinaires plus un quart de la prime, l'écart est multiplié par 4. Cela évite que la prime fasse monter dans une tranche plus haute. Accordé aux primes de mobilité des agents publics, sur demande et quel que soit le montant. L'ELOI n'est pas citée nommément : fais confirmer par la messagerie d'impots.gouv.fr avant de déclarer.</p>` : '') : '') + (R.NC ? `<h3>Nouvelle-Calédonie</h3>${tb(nRows)}<p class="note">Soit ${n.impXpf.toLocaleString('fr-FR')} F CFP. Pas de prélèvement à la source en NC : déclaration au 31 mars, impôt payé l'année suivante.</p>` : '')
     + (R.PF ? (() => { const k = [f.terrA, f.terrB].find(t => t && T[t].fisc === 'PF'), so = solde({ ...S.prof, terr: k }), cst = (so.C.find(c => /CST/.test(c.lib)) || {}).montant || 0, m = f.terrA === k ? R.mA : R.mB;
       return `<h3>Polynésie française</h3><p>Pas d'impôt sur le revenu sur les salaires. À la place, la contribution de solidarité territoriale (CST) est prélevée chaque mois sur la solde, selon un barème progressif sur le brut du mois : environ ${eur(cst)} par mois, soit ${eur(cst * m)} sur les ${m.toFixed(1).replace('.', ',')} mois de ${y}. Elle est déjà déduite du net de l'onglet Solde et ne s'ajoute pas à l'impôt ci-dessus.</p><p class="note">Les salaires sont imposables là où le service est fait (convention fiscale France-Polynésie). L'année du départ, seuls les revenus perçus avant le départ sont déclarés en France. Si ta famille reste en métropole, ton domicile fiscal peut y rester : vérifie auprès du centre des impôts.</p>`; })() : '');
   const etal = S.f.primes.some(p => p.etalMois > 0);
