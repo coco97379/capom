@@ -89,7 +89,7 @@ small.rub{display:block;font-size:12px;color:var(--mute);margin-top:2px}tbody.lg
 summary{list-style:none;gap:10px}summary::-webkit-details-marker{display:none}
 summary::before{content:"";flex:none;width:26px;height:26px;border-radius:50%;background:#E63946 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M9 6l6 6-6 6' fill='none' stroke='white' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center/16px no-repeat;transition:transform .2s}
 details[open]>summary::before{transform:rotate(90deg)}
-summary h3::after{content:" — cliquer pour déplier";font-size:12px;font-weight:400;color:var(--mute)}details[open]>summary h3::after{content:" — cliquer pour replier"}
+details.vol>summary{margin:6px 0}details.vol>summary h2,details.vol>summary h3{margin:0}summary h2::after{font:400 12px Inter,sans-serif;color:var(--mute);content:" — cliquer pour déplier"}summary h3::after{content:" — cliquer pour déplier";font-size:12px;font-weight:400;color:var(--mute)}details[open]>summary h3::after,details[open]>summary h2::after{content:" — cliquer pour replier"}
 .topb{display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end}.rz.pdf{background:#E63946;border-color:#E63946}
 #rapport{position:fixed;inset:0;z-index:50;overflow:auto;background:#8a949c;padding:16px}
 .rbar{max-width:820px;margin:0 auto 12px;display:flex;gap:10px;align-items:center;flex-wrap:wrap}.rbar .sub{color:#fff}
@@ -100,7 +100,7 @@ summary h3::after{content:" — cliquer pour déplier";font-size:12px;font-weigh
 #rDoc table{width:100%;border-collapse:collapse;font-size:12px}#rDoc th,#rDoc td{padding:4px 6px}#rDoc tr.tot td{font-weight:700}
 #rDoc .sal .kpis{grid-template-columns:repeat(2,1fr)}#rDoc .sal td,#rDoc .sal th{padding:2.5px 4px;font-size:11px}#rDoc .recu{grid-template-columns:repeat(2,1fr);gap:10px}#rDoc .an{padding:10px 12px}#rDoc .panel{background:var(--panel);padding:10px 12px}
 #rDoc .two{display:grid;grid-template-columns:1fr 1fr;gap:18px}#rDoc .note,#rDoc .sub{font-size:11.5px;color:var(--mute)}
-#rDoc .an,#rDoc tr,#rDoc .kpis,#rDoc .panel,#rDoc .keep{break-inside:avoid}#rDoc h2,#rDoc h3{break-after:avoid}
+#rDoc summary::before,#rDoc summary h2::after,#rDoc summary h3::after{display:none!important}#rDoc summary{min-height:0}#rDoc .an,#rDoc tr,#rDoc .kpis,#rDoc .panel,#rDoc .keep{break-inside:avoid}#rDoc h2,#rDoc h3{break-after:avoid}
 @media(max-width:600px){.top{flex-wrap:wrap}.topb{width:100%;justify-content:flex-start}}@media(max-width:700px){#rapport{padding:8px}#rDoc{padding:18px 14px}#rDoc .two,#rDoc .recu{grid-template-columns:1fr}#rDoc .kpis{grid-template-columns:repeat(2,1fr)}}
 @media print{@page{size:A4;margin:12mm}body>header,body>main,.rbar{display:none!important}#rapport{position:static;padding:0;background:none;overflow:visible}#rDoc{max-width:none;padding:0}#rDoc .two{grid-template-columns:1fr 1fr}#rDoc .recu{grid-template-columns:1fr 1fr}#rDoc .kpis{grid-template-columns:repeat(4,1fr)}#rDoc .pb{break-before:page}*{-webkit-print-color-adjust:exact;print-color-adjust:exact}}
 </style>
@@ -915,6 +915,7 @@ function calcPrimes() {
   let ex = []; try { ex = expliquer({ ...S.mv, bmAnc: solde({ ...S.prof, terr: S.mv.anc }).brut, bmNouv: solde({ ...S.prof, terr: S.mv.nouv }).brut }); } catch (e) {}
   $('pExp').innerHTML = ex.map(b => `<div class="panel" style="margin-top:16px"><h3 style="margin-top:0">${esc(b.titre)}</h3><p class="note" style="margin-top:0">${esc(b.intro)}</p>
 <table class="stack"><thead><tr><th>Étape</th><th>Calcul</th><th class="n">Résultat</th></tr></thead><tbody>${b.etapes.map(([a, c, r]) => `<tr><td><b>${esc(a)}</b></td><td>${esc(c)}</td><td class="n">${esc(r)}</td></tr>`).join('')}</tbody></table>${b.fin ? `<p class="note">${esc(b.fin)}</p>` : ''}</div>`).join('');
+  volets($('pExp'));
   const tot = lastPrimes.reduce((s, x) => s + x.net, 0), y0 = S.mv.dep.slice(0, 4);
   $('pTot').textContent = eur(tot);
   $('hPrimes').textContent = tot ? eur(tot) : '';
@@ -928,8 +929,10 @@ function calcPrimes() {
 }
 // Les primes calculées sont reportées d'office dans l'onglet Impôt (perçu et imposé restent cohérents) ; les réglages d'étalement déjà faits sont gardés.
 // Prime rideaux du retour : mutation suivante (rang + 1), datée de la fin du séjour, payée dans le territoire d'après le séjour
+// Séjour enchaîné : la période 2 est un territoire d'outre-mer (pas un retour en métropole)
+const enchaine = () => !!(S.f.terrB && T[S.f.terrB] && T[S.f.terrB].kind !== 'FR');
 function primesRetour() {
-  const n = +S.mv.imgmRang || 0; if (!n || !S.f.terrB || !S.f.fin) return [];
+  const n = +S.mv.imgmRang || 0; if (!n || !enchaine() || !S.f.fin) return [];
   const terr = S.f.terrC || 'metro', im = imgm({ ...S.mv, imgmRang: n + 1 }), rr = primeNet(im.montant, terr, P, { lib: 'IMGM', bm: solde(prof3()).brut });
   return [{ lib: `Prime rideaux du retour (IMGM, ${im.n}e mutation)`, date: S.f.fin, brut: im.montant, terr, ret: rr.ret, net: im.montant - rr.ret, imposable: im.montant - rr.ded, retour: true,
     detail: `${im.t} € × ${im.n} mobilités × ${im.pp}² / (${im.pp}² + 2), au retour après le séjour (fin le ${S.f.fin.split('-').reverse().join('/')})` }];
@@ -979,7 +982,7 @@ $('tDed').addEventListener('input', e => {
   S.f.ded ||= {}; S.f.ded[a] = { ...dedAn(a), [t.dataset.k]: t.value === '' ? 0 : +t.value }; calcImp();
 });
 const dedAn = a => ({ chargesNC: 0, reducNC: 0, sante6DD: 0, chargesFR: 0, reducFR: 0, ...((S.f.ded || {})[a] || {}) });
-const fiscPrime = pr => { const f = S.f, ch = f.terrB ? f.changement : ''; if (pr.ou === 'FR' || pr.ou === 'NC') return pr.ou; if (pr.ou === 'auto' && pr.terr && T[pr.terr]) return T[pr.terr].fisc || 'FR'; if (f.terrB && f.fin && pr.date >= f.fin && pr.ou === 'auto') { const c = T[f.terrC || 'metro']; return (c && c.fisc) || 'FR'; } const k = (pr.ou === 'A' ? f.terrA : pr.ou === 'B' ? f.terrB : (ch && pr.date >= ch ? f.terrB : f.terrA)) || f.terrA; return (T[k] && T[k].fisc) || 'FR'; };
+const fiscPrime = pr => { const f = S.f, ch = f.terrB ? f.changement : ''; if (pr.ou === 'FR' || pr.ou === 'NC') return pr.ou; if (pr.ou === 'auto' && pr.terr && T[pr.terr]) return T[pr.terr].fisc || 'FR'; if (enchaine() && f.fin && pr.date >= f.fin && pr.ou === 'auto') { const c = T[f.terrC || 'metro']; return (c && c.fisc) || 'FR'; } const k = (pr.ou === 'A' ? f.terrA : pr.ou === 'B' ? f.terrB : (ch && pr.date >= ch ? f.terrB : f.terrA)) || f.terrA; return (T[k] && T[k].fisc) || 'FR'; };
 function drawPrimesImp() {
   $('tPrimes').innerHTML = S.f.primes.map((p, i) => `<tr>
 <td><input data-i="${i}" data-k="lib" value="${esc(p.lib)}" aria-label="Libellé" style="min-width:13em"></td>
@@ -1000,7 +1003,7 @@ $('addPrime').onclick = () => { S.f.primes.push({ lib: 'Prime', montant: 0, date
 
 const prof3 = () => { const q = P3(); return { ...S.prof, terr: S.f.terrC || 'metro', sb: +q.sb || 0, nbiPts: q.nbiPts, nbi: nbiEur(q.nbiPts), logement: q.logement || 'aucun', logFixe: +q.logFixe || 0, cosp: +q.cosp || 0, ircv: +q.ircv || 0, sufa: +q.sufa || 0, lignes: q.lignes }; };
 function drawP3() {
-  const on = !!(S.f.terrB && S.f.fin); $('dP3').hidden = !on; if (!on) return;
+  const on = !!(enchaine() && S.f.fin); $('dP3').hidden = !on; if (!on) return;
   const k = S.f.terrC || 'metro', com = T[k].kind === 'COM';
   $('p3Info').textContent = `Salaire perçu en ${T[k].nom} à partir du ${S.f.fin.split('-').reverse().join('/')} (fin du séjour). Prérempli, à ajuster : nouvelle solde de base, NBI, indemnités de la future unité.`;
   fields($('fP3'), P3(), [
@@ -1041,23 +1044,24 @@ function calcImp() {
     + (R.FR ? `<h3>France</h3>${tb(fRows)}` + (R.exc ? `<p class="note">0XX (revenus exceptionnels, système du quotient) : l'impôt est calculé sur les revenus ordinaires plus un quart de la prime, l'écart est multiplié par 4. Cela évite que la prime fasse monter dans une tranche plus haute. Accordé aux primes de mobilité des agents publics, sur demande et quel que soit le montant. L'ELOI n'est pas citée nommément : fais confirmer par la messagerie d'impots.gouv.fr avant de déclarer.</p>` : '') : '') + (R.NC ? `<h3>Nouvelle-Calédonie</h3>${tb(nRows)}<p class="note">Soit ${n.impXpf.toLocaleString('fr-FR')} F CFP. Pas de prélèvement à la source en NC : déclaration au 31 mars, impôt payé l'année suivante.</p>` : '')
     + (R.PF ? (() => { const k = [f.terrA, f.terrB].find(t => t && T[t].fisc === 'PF'), so = solde({ ...S.prof, terr: k }), cst = (so.C.find(c => /CST/.test(c.lib)) || {}).montant || 0, m = f.terrA === k ? R.mA : R.mB;
       return `<h3>Polynésie française</h3><p>Pas d'impôt sur le revenu sur les salaires. À la place, la contribution de solidarité territoriale (CST) est prélevée chaque mois sur la solde, selon un barème progressif sur le brut du mois : environ ${eur(cst)} par mois, soit ${eur(cst * m)} sur les ${m.toFixed(1).replace('.', ',')} mois de ${y}. Elle est déjà déduite du net de l'onglet Solde et ne s'ajoute pas à l'impôt ci-dessus.</p><p class="note">Les salaires sont imposables là où le service est fait (convention fiscale France-Polynésie). L'année du départ, seuls les revenus perçus avant le départ sont déclarés en France. Si ta famille reste en métropole, ton domicile fiscal peut y rester : vérifie auprès du centre des impôts.</p>`; })() : '');
+  volets($('iDet'));
   const etal = S.f.primes.some(p => p.etalMois > 0);
   let tA = 0, tS = 0; const recu = [];
   // Net avant impôt : profil du salaire 1 pour la 1re période de l'année choisie, salaire 2 (si coché) pour son territoire ensuite
   const netTerr = (k, m) => (m === 'p3' ? solde(prof3()) : m === 'p2' && S.prof.chg && prof2().terr === k ? solde(prof2()) : solde({ ...S.prof, terr: k })).avantPas;
-  const yFin = S.f.terrB && S.f.fin ? +S.f.fin.slice(0, 4) : 0, nAns = Math.min(10, Math.max(yFin ? yFin - y + 1 : 4, 1));
+  const yFin = enchaine() && S.f.fin ? +S.f.fin.slice(0, 4) : 0, nAns = yFin ? Math.min(10, Math.max(yFin - y + 1, 1)) : 2; // séjour enchaîné : jusqu'à la fin du séjour ; sinon l'année et la suivante
   const annees = Array.from({ length: nAns }, (_, i) => y + i);
   drawDed(annees); const surN = nAns === 1 ? 'sur l\'année' : `sur ${nAns} ans`;
   $('iProjT').textContent = nAns === 1 ? `Année ${y}` : `Sur ${nAns} ans (${y}-${y + nAns - 1})`;
   $('iProj').innerHTML = annees.map(a => {
     let fa = a === y ? f : { ...f, ...dedAn(a), terrA: f.terrB || f.terrA, salA: f.terrB ? f.salB : f.salA, terrB: null, changement: '' };
-    if (a > y && f.terrB && S.f.fin && +S.f.fin.slice(0, 4) <= a) {
+    if (a > y && yFin && +S.f.fin.slice(0, 4) <= a) {
       fa = +S.f.fin.slice(0, 4) === a ? { ...fa, terrB: S.f.terrC || 'metro', salB: solde(prof3()).imposable, changement: S.f.fin }
         : { ...fa, terrA: S.f.terrC || 'metro', salA: solde(prof3()).imposable };
     }
     const r = impotAnnee(fa, a), s = impotAnnee({ ...fa, sansEtalement: true }, a);
     tA += r.total; tS += s.total;
-    const yF = S.f.terrB && S.f.fin ? +S.f.fin.slice(0, 4) : 0, mA = a === y ? 'p1' : yF && a > yF ? 'p3' : 'p2', mB = a === y ? 'p2' : 'p3';
+    const yF = yFin, mA = a === y ? 'p1' : yF && a > yF ? 'p3' : 'p2', mB = a === y ? 'p2' : 'p3';
     const sal = [[fa.terrA, r.mA, mA], [fa.terrB, r.mB, mB]].filter(([k, m]) => k && m > 0).map(([k, m, p1]) => ({ lib: `Salaire ${T[k].nom.replace(/ \(.*\)/, '')} : ${m.toFixed(1).replace('.', ',')} mois × ${eur(netTerr(k, p1))}`, v: m * netTerr(k, p1) }));
     const pri = lastPrimes.filter(x => +x.date.slice(0, 4) === a).map(x => ({ lib: x.lib.replace(/^Complément d'indemnité d'installation DOM /, '').replace(/^Indemnité d'éloignement /, '').replace(/^Supplément d'éloignement /, '').replace(/^Prime /, ''), v: x.net }));
     recu.push({ a, sal, pri, imp: r.total, r });
@@ -1135,7 +1139,7 @@ function rapport() {
     .map(([a, b, t]) => `<tr${t ? ' class="tot"' : ''}><td>${esc(a)}</td><td class="n">${eur(b, 2)}</td></tr>`).join('')}</tbody></table>`;
   const prof = q => `<p class="note">Solde de base ${eur(+q.sb, 2)} · NBI ${q.nbiPts || 0} points (${eur(nbiEur(q.nbiPts), 2)}) · logement : ${q.logement === 'taux' ? '10 %' : q.logement === 'fixe' ? eur(+q.logFixe, 2) : 'aucun'}</p>`;
   const sal = (titre, q, extra = '') => { const s = solde(q); return `<div class="keep"><h2>${titre}</h2><p><b>${esc(T[q.terr].nom)}</b>${extra}</p>${prof(q)}${kp([['Brut', s.brut], ['Net avant impôt', s.avantPas], ['Net imposable', s.imposable], ['Net versé', s.net]])}</div>${det(s)}`; };
-  const clone = id => { const n = $(id).cloneNode(true); n.querySelectorAll('button,input,select,textarea').forEach(e => e.remove()); n.removeAttribute('id'); n.querySelectorAll('[id]').forEach(e => e.removeAttribute('id')); return n.outerHTML; };
+  const clone = id => { const n = $(id).cloneNode(true); n.querySelectorAll('details').forEach(d => d.open = true); n.querySelectorAll('button,input,select,textarea').forEach(e => e.remove()); n.removeAttribute('id'); n.querySelectorAll('[id]').forEach(e => e.removeAttribute('id')); return n.outerHTML; };
   const m = S.mv, logo = document.querySelector('header .logo').outerHTML;
   let h = `<div class="rhead">${logo}<div><h1>CapOM · récapitulatif</h1><div class="sub">Solde, primes et impôt · édité le ${new Date().toLocaleDateString('fr-FR')}</div></div></div>`;
   h += S.prof.chg ? `<div class="two sal"><div>${sal('1. Salaire 1', S.prof, ' · actuel')}</div><div>${sal('2. Salaire 2', prof2(), ` · dès le ${fr(S.prof.p2.date)}`)}</div></div>` : sal('1. Salaire 1', S.prof, ' · salaire actuel');
@@ -1174,6 +1178,21 @@ function start() {
   document.querySelectorAll('.tile').forEach(b => b.onclick = () => tab(b.dataset.go));
   addEventListener('hashchange', () => tab(location.hash.slice(1)));
   S._boot = 0; all(); tab(location.hash.slice(1) || 'accueil'); S._boot = 1;
+  volets(document.querySelector('main'));
+}
+// Chaque titre de section devient un volet repliable (ouvert sur ordinateur, replié sur téléphone)
+const VOL = {}; // état ouvert/fermé des volets redessinés (clé = titre)
+document.addEventListener('toggle', e => { const d = e.target; if (d.dataset && d.dataset.vk) VOL[d.dataset.vk] = d.open; }, true);
+function volets(root) {
+  if (!root) return;
+  const mob = matchMedia('(max-width:700px)').matches;
+  root.querySelectorAll('h2, h3').forEach(h => {
+    if (h.closest('summary, #rDoc, #accueil, .an, #fP, #iRecu, #rapport')) return;
+    const lvl = +h.tagName[1], d = document.createElement('details'), s = document.createElement('summary'), k = h.textContent.trim();
+    d.className = 'vol'; d.dataset.vk = k; d.open = VOL[k] ?? !mob; h.before(d); d.append(s); s.append(h);
+    let n = d.nextSibling;
+    while (n && !(n.nodeType === 1 && /^H[23]$/.test(n.tagName) && +n.tagName[1] <= lvl)) { const x = n.nextSibling; d.append(n); n = x; }
+  });
 }
 if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
 boot(null);
