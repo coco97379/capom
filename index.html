@@ -924,9 +924,15 @@ function calcPrimes() {
   save();
 }
 // Les primes calculées sont reportées d'office dans l'onglet Impôt (perçu et imposé restent cohérents) ; les réglages d'étalement déjà faits sont gardés.
+// Prime rideaux du retour : mutation suivante (rang + 1), datée de la fin du séjour, payée dans le territoire d'après le séjour
+function primesRetour() {
+  const n = +S.mv.imgmRang || 0; if (!n || !S.f.terrB || !S.f.fin) return [];
+  const terr = S.f.terrC || 'metro', im = imgm({ ...S.mv, imgmRang: n + 1 }), rr = primeNet(im.montant, terr, P, { lib: 'IMGM', bm: solde(prof3()).brut });
+  return [{ lib: `Prime rideaux du retour (IMGM, ${im.n}e mutation)`, date: S.f.fin, brut: im.montant, terr, ret: rr.ret, net: im.montant - rr.ret, imposable: im.montant - rr.ded, retour: true }];
+}
 function syncAuto() {
   const old = {}; S.f.primes.filter(p => p.auto).forEach(p => old[p.lib] = p);
-  const neu = lastPrimes.map(x => { const lib = x.lib.replace(/\s*\(.*\)/, '').replace('Indemnité', 'Ind.'), o = old[lib] || {};
+  const neu = lastPrimes.concat(primesRetour()).map(x => { const lib = x.lib.replace(/\s*\(.*\)/, '').replace('Indemnité', 'Ind.'), o = old[lib] || {};
     return { lib, montant: Math.round(x.imposable), date: x.date, ou: o.ou || 'auto', etalMois: o.etalMois || 0, etalDebut: o.etalDebut || S.mv.nouvArr, q0xx: !!o.q0xx, auto: true }; });
   const avant = JSON.stringify(S.f.primes.filter(p => p.auto));
   S.f.primes = S.f.primes.filter(p => !p.auto).concat(neu);
@@ -951,7 +957,7 @@ function drawImp() {
     ['terrB', 'Territoire période 2', 'sel', v => terrOpts(FISC, v, 'Aucun changement')], ['salB', 'Net imposable mensuel période 2 (€)', 'number'],
     ['fin', 'Fin du séjour en période 2', 'date'], ['terrC', 'Territoire après le séjour', 'sel', v => terrOpts(FISC, v)],
     ['partsNC', 'Parts NC', 'number'], ['partsFR', 'Parts France', 'number'],
-  ], k => { if (['terrB', 'fin', 'terrC'].includes(k)) drawP3(); calcImp(); });
+  ], k => { if (['terrB', 'fin', 'terrC'].includes(k)) { drawP3(); syncAuto(); } calcImp(); });
   drawP3();
   drawPrimesImp();
 }
@@ -969,7 +975,7 @@ $('tDed').addEventListener('input', e => {
   S.f.ded ||= {}; S.f.ded[a] = { ...dedAn(a), [t.dataset.k]: t.value === '' ? 0 : +t.value }; calcImp();
 });
 const dedAn = a => ({ chargesNC: 0, reducNC: 0, sante6DD: 0, chargesFR: 0, reducFR: 0, ...((S.f.ded || {})[a] || {}) });
-const fiscPrime = pr => { const f = S.f, ch = f.terrB ? f.changement : ''; const k = (pr.ou === 'A' ? f.terrA : pr.ou === 'B' ? f.terrB : (ch && pr.date >= ch ? f.terrB : f.terrA)) || f.terrA; return (T[k] && T[k].fisc) || 'FR'; };
+const fiscPrime = pr => { const f = S.f, ch = f.terrB ? f.changement : ''; if (f.terrB && f.fin && pr.date >= f.fin && pr.ou === 'auto') { const c = T[f.terrC || 'metro']; return (c && c.fisc) || 'FR'; } const k = (pr.ou === 'A' ? f.terrA : pr.ou === 'B' ? f.terrB : (ch && pr.date >= ch ? f.terrB : f.terrA)) || f.terrA; return (T[k] && T[k].fisc) || 'FR'; };
 function drawPrimesImp() {
   $('tPrimes').innerHTML = S.f.primes.map((p, i) => `<tr>
 <td><input data-i="${i}" data-k="lib" value="${esc(p.lib)}" aria-label="Libellé" style="min-width:13em"></td>
@@ -1049,7 +1055,7 @@ function calcImp() {
     tA += r.total; tS += s.total;
     const yF = S.f.terrB && S.f.fin ? +S.f.fin.slice(0, 4) : 0, mA = a === y ? 'p1' : yF && a > yF ? 'p3' : 'p2', mB = a === y ? 'p2' : 'p3';
     const sal = [[fa.terrA, r.mA, mA], [fa.terrB, r.mB, mB]].filter(([k, m]) => k && m > 0).map(([k, m, p1]) => ({ lib: `Salaire ${T[k].nom.replace(/ \(.*\)/, '')} : ${m.toFixed(1).replace('.', ',')} mois × ${eur(netTerr(k, p1))}`, v: m * netTerr(k, p1) }));
-    const pri = lastPrimes.filter(x => +x.date.slice(0, 4) === a).map(x => ({ lib: x.lib.replace(/^Complément d'indemnité d'installation DOM /, '').replace(/^Indemnité d'éloignement /, '').replace(/^Supplément d'éloignement /, ''), v: x.net }));
+    const pri = lastPrimes.concat(primesRetour()).filter(x => +x.date.slice(0, 4) === a).map(x => ({ lib: x.lib.replace(/^Complément d'indemnité d'installation DOM /, '').replace(/^Indemnité d'éloignement /, '').replace(/^Supplément d'éloignement /, '').replace(/^Prime /, ''), v: x.net }));
     recu.push({ a, sal, pri, imp: r.total, r });
     return `<tr><td>${a}</td><td class="n">${eur(r.fr.imp)}</td><td class="n">${eur(r.nc.imp)}</td><td class="n"><b>${eur(r.total)}</b></td><td class="n">${eur(s.total)}</td></tr>`;
   }).join('') + `<tr class="tot"><td>${nAns === 1 ? 'Total' : nAns + ' ans'}</td><td></td><td></td><td class="n">${eur(tA)}</td><td class="n">${eur(tS)}</td></tr>`
