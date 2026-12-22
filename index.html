@@ -533,7 +533,7 @@ function expliquer(mv, p = P) {
       ['Foyer fiscal (P)', `toi${mv.conj ? ' + conjoint' : ''}${mv.enf ? ` + ${mv.enf} enfant(s)` : ''}`, `${im.pp} personne${im.pp > 1 ? 's' : ''}`],
       ['Coefficient familial', `${im.pp}² / (${im.pp}² + 2)`, (im.pp * im.pp / (im.pp * im.pp + 2)).toLocaleString('fr-FR', { maximumFractionDigits: 3 })],
       ['Montant brut', `${e2(im.t)} × ${im.n} × coefficient`, e2(im.montant)]],
-    fin: 'Formule reconstituée d\'après le décret (publiée en image au Journal officiel) : fais confirmer le montant, la paie de versement et le régime fiscal par le SIASG. Couple de militaires mutés ensemble : les autres membres du foyer comptent pour moitié.' });
+    fin: 'Sur le bulletin : rubrique 1837 « Ind Mobilité Geo Mili », imposable, datée du jour de l\'arrivée ; colonne Base = rang de la mutation, colonne Taux = T (ex. 2e mutation : 500 × 2 / 3 = 333,33 €). Pour la prochaine, prends la Base de ta dernière ligne 1837 et ajoute 1. Couple de militaires mutés ensemble : les autres membres du foyer comptent pour moitié.' });
   return out;
 }
 
@@ -873,7 +873,7 @@ function drawMv() {
   fields($('fMvC'), S.mv, [
     ['sb', 'Solde de base (€) · rub. 1010', 'number'],
     ['conj', 'Marié ou pacsé', 'chk'], ['enf', 'Enfants à charge', 'number'],
-    ['imgmRang', 'Prime rideaux : n° de mutation', 'sel', v => [0, 1, 2, 3, 4, 5, 6, 7, 8, 9].map(n => { const m = imgm({ ...S.mv, imgmRang: n }); return `<option value="${n}"${+v === n ? ' selected' : ''}>${n ? `${n}e${n === 9 ? ' et +' : ''} · ${eur(m.montant)}` : 'Non'}</option>`; }).join('')],
+    ['imgmRang', 'Prime rideaux : n° de mutation · rub. 1837', 'sel', v => [0, 1, 2, 3, 4, 5, 6, 7, 8, 9].map(n => { const m = imgm({ ...S.mv, imgmRang: n }); return `<option value="${n}"${+v === n ? ' selected' : ''}>${n ? `${n}e${n === 9 ? ' et +' : ''} · ${eur(m.montant)}` : 'Non'}</option>`; }).join('')],
     ['imgmTaux', 'IMGM : taux de base', 'sel', v => [[500, 'Gendarmerie 500 €'], [1300, 'CSTAGN 1 300 €']].map(([a, b]) => `<option value="${a}"${+v === a ? ' selected' : ''}>${b}</option>`).join('')],
   ], k => { if (['conj', 'enf', 'imgmTaux'].includes(k)) drawMv(); calcPrimes(); });
 }
