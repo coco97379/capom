@@ -286,7 +286,7 @@ const P = {
   // Primes
   depomEP: 45.73, depomConj: 25, depomEnf: 10,
   insdomConj: 75, insdomEnf: 30, compConj: 0.097, compEnf: 0.042,
-  eloiConj: 10, eloiEnf: 5, eloiMaxJours: 1440,
+  eloiConj: 10, eloiEnf: 5, eloiMaxJours: 1440, imgmTaux: 500,
   reinst: { 1: 45, 2: 75, 4: 90 },
   // Impôt NC (barème revenus 2025)
   ncDed: 10, ncDedMax: 800000, ncAbat: 20,
@@ -456,7 +456,16 @@ function primes(mv, p = P) {
     if (pj > 0) push('Supplément d\'éloignement (SUPELOI)', retour, 2 * fr / dr * pj, 'nouv',
       `(2 fractions / ${dr}) × ${mv.prolongJours} jours de prolongation`);
   }
+  // IMGM, « prime rideaux » (décret 2020-1654) : T × N × P² / (P² + 2), N = rang de la mobilité (plafond 9), P = personnes du foyer fiscal
+  const im = imgm(mv, p);
+  if (im) push('Indemnité de mobilité géographique (IMGM, prime rideaux)', mv.nouvArr || mv.dep, im.montant, 'nouv',
+    `${im.t} € × ${im.n} mobilités × ${im.pp}² / (${im.pp}² + 2), versée après l'arrivée`);
   return out;
+}
+function imgm(mv, p = P) {
+  const n = Math.min(9, Math.floor(+mv.imgmRang || 0)); if (n < 1) return null;
+  const pp = 1 + (mv.conj ? 1 : 0) + (+mv.enf || 0), t = +mv.imgmTaux || p.imgmTaux;
+  return { n, pp, t, montant: t * n * pp * pp / (pp * pp + 2) };
 }
 
 // Explication pas à pas de la COMPINSDOM et de l'ELOI. Renvoie [{titre, intro, etapes:[[libellé, calcul, résultat]], fin}]
@@ -517,6 +526,14 @@ function expliquer(mv, p = P) {
       ['Supplément (SUPELOI)', ex > 0 ? `(2 fractions / ${x.dr}) × ${ex} jours en plus` : 'pas de jours au-delà du séjour réglementaire', e2(ex > 0 ? 2 * x.fr / x.dr * ex : 0)]);
     out.push(x);
   }
+  const im = imgm(mv, p);
+  if (im) out.push({ titre: 'IMGM : indemnité de mobilité géographique (« prime rideaux »)', intro: 'Versée à chaque mutation pour besoin de service avec changement d\'arrondissement (l\'outre-mer compte comme un arrondissement), en plus des autres primes. Décret 2020-1654 et arrêté du 22/12/2020 pour la gendarmerie.',
+    etapes: [['Taux de base (T)', im.t === 500 ? 'officiers, sous-officiers et volontaires de gendarmerie' : 'corps technique et administratif / armées', e2(im.t)],
+      ['Rang de la mutation (N)', 'mobilités imposées depuis l\'entrée en service, plafond 9', `${im.n}e`],
+      ['Foyer fiscal (P)', `toi${mv.conj ? ' + conjoint' : ''}${mv.enf ? ` + ${mv.enf} enfant(s)` : ''}`, `${im.pp} personne${im.pp > 1 ? 's' : ''}`],
+      ['Coefficient familial', `${im.pp}² / (${im.pp}² + 2)`, (im.pp * im.pp / (im.pp * im.pp + 2)).toLocaleString('fr-FR', { maximumFractionDigits: 3 })],
+      ['Montant brut', `${e2(im.t)} × ${im.n} × coefficient`, e2(im.montant)]],
+    fin: 'Formule reconstituée d\'après le décret (publiée en image au Journal officiel) : fais confirmer le montant, la paie de versement et le régime fiscal par le SIASG. Couple de militaires mutés ensemble : les autres membres du foyer comptent pour moitié.' });
   return out;
 }
 
@@ -630,7 +647,7 @@ function impotAnnee(f, y, p = P) {
   return R;
 }
 
-if (typeof module !== 'undefined') module.exports = { P, T, solde, primes, expliquer, primeNet, impotNC, impotFR, impotAnnee, moisDans, bareme, tmi };
+if (typeof module !== 'undefined') module.exports = { P, T, solde, primes, imgm, expliquer, primeNet, impotNC, impotFR, impotAnnee, moisDans, bareme, tmi };
 
 </script>
 <script>
@@ -658,7 +675,7 @@ const LIGNES0 = [
 const def = () => ({
   tab: 'solde',
   prof: { sb: 2087.26, nbi: 98.46, nbiPts: 20, terr: 'guyane', lignes: JSON.parse(JSON.stringify(LIGNES0)), cosp: 0, ircv: 0, sufa: 0, logement: 'fixe', logFixe: 24.24, pas: 5.9, autres: 11 },
-  mv: { sb: 2087.26, nbi: 98.46, nbiPts: 20, conj: 0, enf: 0, anc: 'guyane', ancArr: '2023-08-15', dep: '2027-09-16', nouv: 'ncgn', nouvArr: '2027-09-16', sejourMois: 36, rangDom: 1, prolongJours: 0, avanceEloi: false, ancSejourMois: 36, ancAvance: false },
+  mv: { sb: 2087.26, nbi: 98.46, nbiPts: 20, conj: 0, enf: 0, anc: 'guyane', ancArr: '2023-08-15', dep: '2027-09-16', nouv: 'ncgn', nouvArr: '2027-09-16', sejourMois: 36, rangDom: 1, prolongJours: 0, avanceEloi: false, ancSejourMois: 36, ancAvance: false, imgmRang: 3, imgmTaux: 500 },
   f: { annee: 2027, terrA: 'guyane', terrB: 'ncgn', changement: '2027-09-16', salA: 3304.29, salB: 4424.6, partsFR: 1, partsNC: 1, chargesNC: 0, reducNC: 0, chargesFR: 0, reducFR: 0, primes: [], fin: '2030-09-16', terrC: 'metro', salC: 0 },
   p: null,
 });
@@ -856,7 +873,9 @@ function drawMv() {
   fields($('fMvC'), S.mv, [
     ['sb', 'Solde de base (€) · rub. 1010', 'number'],
     ['conj', 'Marié ou pacsé', 'chk'], ['enf', 'Enfants à charge', 'number'],
-  ], calcPrimes);
+    ['imgmRang', 'Prime rideaux : n° de mutation', 'sel', v => [0, 1, 2, 3, 4, 5, 6, 7, 8, 9].map(n => { const m = imgm({ ...S.mv, imgmRang: n }); return `<option value="${n}"${+v === n ? ' selected' : ''}>${n ? `${n}e${n === 9 ? ' et +' : ''} · ${eur(m.montant)}` : 'Non'}</option>`; }).join('')],
+    ['imgmTaux', 'IMGM : taux de base', 'sel', v => [[500, 'Gendarmerie 500 €'], [1300, 'CSTAGN 1 300 €']].map(([a, b]) => `<option value="${a}"${+v === a ? ' selected' : ''}>${b}</option>`).join('')],
+  ], k => { if (['conj', 'enf', 'imgmTaux'].includes(k)) drawMv(); calcPrimes(); });
 }
 function verifDates() { // contrôle de cohérence des dates de mutation
   const m = S.mv, err = [], ids = [], fr = s => s.split('-').reverse().join('/');
@@ -1091,7 +1110,7 @@ $('resetP').onclick = () => { Object.assign(P, revive(P0)); S.p = null; drawP();
 const vide = () => {
   const d = def();
   d.prof = { sb: 0, nbi: 0, nbiPts: 0, terr: 'metro', lignes: LIGNES0.map(l => ({ ...l, val: 0 })), cosp: 0, ircv: 0, sufa: 0, logement: 'aucun', logFixe: 0, pas: 0, autres: 0 };
-  d.mv = { sb: 0, nbi: 0, nbiPts: 0, conj: false, enf: 0, anc: 'metro', ancArr: '', dep: '', nouv: 'metro', nouvArr: '', sejourMois: 36, rangDom: 1, prolongJours: 0, avanceEloi: false, ancSejourMois: 36, ancAvance: false };
+  d.mv = { sb: 0, nbi: 0, nbiPts: 0, conj: false, enf: 0, anc: 'metro', ancArr: '', dep: '', nouv: 'metro', nouvArr: '', sejourMois: 36, rangDom: 1, prolongJours: 0, avanceEloi: false, ancSejourMois: 36, ancAvance: false, imgmRang: 0, imgmTaux: 500 };
   d.f = { annee: new Date().getFullYear(), terrA: 'metro', terrB: '', changement: '', salA: 0, salB: 0, partsFR: 1, partsNC: 1, chargesNC: 0, reducNC: 0, chargesFR: 0, reducFR: 0, primes: [], fin: '', terrC: 'metro', salC: 0 };
   return d;
 };
