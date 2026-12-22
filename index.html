@@ -220,8 +220,8 @@ summary h3::after{content:" — cliquer pour déplier";font-size:12px;font-weigh
 </details>
 </details>
 <h3>Déductions par année</h3>
-<p class="note" style="margin-top:0">À remplir pour chaque année concernée (assurance-vie, dons…) : une case vide compte pour 0. N est l'année des revenus choisie en haut. Charges : montants déduits du revenu (assurance-vie en NC). Réductions : montants retirés de l'impôt (dons…).</p>
-<div class="scroll"><table class="ded"><thead><tr><th>Année</th><th class="n">Charges NC (€)</th><th class="n">Réduction NC (€)</th><th class="n">Charges France (€)<br><small>ex. case 6DD</small></th><th class="n">Réduction France (€)<br><small>ex. ménage 7DB : 50 % payé</small></th></tr></thead><tbody id="tDed"></tbody></table></div>
+<p class="note" style="margin-top:0">À remplir pour chaque année concernée (assurance-vie, dons…) : une case vide compte pour 0. N est l'année des revenus choisie en haut. Charges : montants déduits du revenu (assurance-vie en NC). Réductions : montants retirés de l'impôt (dons ; ménage à domicile case 7DB : 50 % de ce que tu as payé). <b>6DD santé</b> : la part de complémentaire santé que tu payes toi-même et qui n'est pas déjà retirée du net imposable (la « PSC santé part agent » du bulletin l'est déjà). Elle réduit le revenu imposé, pas l'impôt : l'économie, affichée dans le détail France, vaut à peu près le montant × ta tranche.</p>
+<div class="scroll"><table class="ded"><thead><tr><th>Année</th><th class="n">Charges NC</th><th class="n">Réduc. NC</th><th class="n">6DD santé</th><th class="n">Charges FR</th><th class="n">Réduc. FR</th></tr></thead><tbody id="tDed"></tbody></table></div>
 <p class="note">Salaires : net imposable mensuel (ligne « Net imposable » de l'onglet Solde). La période 2 commence à la date de changement.</p>
 </div>
 </div>
@@ -585,7 +585,7 @@ function moisDans(a, b, y) {
 
 // f : { annee, terrA, terrB, changement (date ou ''), salA, salB (net imposable mensuel),
 //       primes:[{lib, montant (net imposable), date, ou:'auto'|'A'|'B', etalMois, etalDebut}],
-//       partsFR, partsNC, chargesNC, reducNC, chargesFR, reducFR, sansEtalement }
+//       partsFR, partsNC, chargesNC, reducNC, chargesFR, sante6DD, reducFR, sansEtalement }
 function impotAnnee(f, y, p = P) {
   const deb = `${y}-01-01`, fin = `${y + 1}-01-01`;
   const ch = f.changement && f.changement > deb ? f.changement : null;
@@ -617,9 +617,12 @@ function impotAnnee(f, y, p = P) {
     if (part > 0) ajoute(quoi, `${pr.lib} (étalée : ${(part * pr.etalMois).toFixed(1)} / ${pr.etalMois} mois)`, pr.montant * part);
   }
   const refTerr = [f.terrA, f.terrB].map(k => k && T[k]).find(t => t && t.ref && t.fisc === 'FR');
-  R.fr = impotFR(R.FR, { exc: R.exc, parts: f.partsFR, charges: f.chargesFR, reductions: f.reducFR, revDom: R.dom, ref: refTerr && refTerr.ref }, p);
+  const chFR = (+f.chargesFR || 0) + (+f.sante6DD || 0), oFR = { parts: f.partsFR, charges: chFR, reductions: f.reducFR, revDom: R.dom, ref: refTerr && refTerr.ref };
+  R.fr = impotFR(R.FR, { ...oFR, exc: R.exc }, p);
+  // économie due à la case 6DD (charge déduite du revenu, pas de l'impôt)
+  R.gain6DD = +f.sante6DD && R.FR ? r2(impotFR(R.FR, { ...oFR, exc: R.exc, charges: chFR - f.sante6DD }, p).imp - R.fr.imp) : 0;
   R.nc = impotNC(R.NC, { parts: f.partsNC, charges: Math.min(f.chargesNC || 0, Infinity), reductions: f.reducNC }, p);
-  R.frSans = R.exc ? impotFR(R.FR, { parts: f.partsFR, charges: f.chargesFR, reductions: f.reducFR, revDom: R.dom, ref: refTerr && refTerr.ref }, p) : R.fr;
+  R.frSans = R.exc ? impotFR(R.FR, oFR, p) : R.fr;
   if (!R.FR) R.fr.imp = 0, R.frSans.imp = 0;
   if (!R.NC) R.nc.imp = 0, R.nc.impXpf = 0;
   R.total = r2(R.fr.imp + R.nc.imp);
@@ -934,19 +937,19 @@ function drawImp() {
   drawPrimesImp();
 }
 // Charges et réductions : propres à chaque année (assurance-vie, dons… pas forcément reconduits)
-const DEDK = ['chargesNC', 'reducNC', 'chargesFR', 'reducFR'];
+const DEDK = ['chargesNC', 'reducNC', 'sante6DD', 'chargesFR', 'reducFR'];
 const dedCour = () => Object.fromEntries(DEDK.map(k => [k, +S.f[k] || 0]));
 let dedCle = '';
 function drawDed(annees) { // une ligne par année N, N+1… ; redessinée seulement si la liste d'années change (pas pendant la saisie)
   const cle = annees.join(','); if (cle === dedCle && $('tDed').children.length) return; dedCle = cle;
   $('tDed').innerHTML = annees.map((a, i) => `<tr><td><b>N${i ? '+' + i : ''}</b> (${a})</td>${DEDK.map(k => { const v = dedAn(a)[k];
-    return `<td class="n"><input data-a="${a}" data-k="${k}" type="number" step="any" min="0" inputmode="decimal" value="${v ? esc(v) : ''}" placeholder="0" style="width:6em" aria-label="${k} ${a}"></td>`; }).join('')}</tr>`).join('');
+    return `<td class="n"><input data-a="${a}" data-k="${k}" type="number" step="any" min="0" inputmode="decimal" value="${v ? esc(v) : ''}" placeholder="0" style="width:4.6em;padding:9px 5px" aria-label="${k} ${a}"></td>`; }).join('')}</tr>`).join('');
 }
 $('tDed').addEventListener('input', e => {
   const t = e.target, a = t.dataset.a; if (!a) return;
   S.f.ded ||= {}; S.f.ded[a] = { ...dedAn(a), [t.dataset.k]: t.value === '' ? 0 : +t.value }; calcImp();
 });
-const dedAn = a => ({ chargesNC: 0, reducNC: 0, chargesFR: 0, reducFR: 0, ...((S.f.ded || {})[a] || {}) });
+const dedAn = a => ({ chargesNC: 0, reducNC: 0, sante6DD: 0, chargesFR: 0, reducFR: 0, ...((S.f.ded || {})[a] || {}) });
 const fiscPrime = pr => { const f = S.f, ch = f.terrB ? f.changement : ''; const k = (pr.ou === 'A' ? f.terrA : pr.ou === 'B' ? f.terrB : (ch && pr.date >= ch ? f.terrB : f.terrA)) || f.terrA; return (T[k] && T[k].fisc) || 'FR'; };
 function drawPrimesImp() {
   $('tPrimes').innerHTML = S.f.primes.map((p, i) => `<tr>
@@ -1001,8 +1004,8 @@ function calcImp() {
     .map(([a, b]) => `<div>${a}<b>${eur(b)}</b></div>`).join('');
   const L = R.lignes.map(l => `<tr><td>${esc(l.lib)}</td><td>${l.fisc === 'NC' ? 'NC' : l.fisc === 'PF' ? 'Polynésie (non imposé)' : 'France'}</td><td class="n">${eur(l.montant)}</td></tr>`).join('');
   const x = P.xpf, n = R.nc, fr = R.fr;
-  const fRows = [['Revenus imposés en France', R.FR], ['Frais professionnels (10 %)', -fr.frais], ['Revenu net imposable', fr.rni], [R.exc ? 'Impôt au barème, avec quotient 0XX' : 'Impôt au barème', fr.brut], ['Réfaction DOM', -fr.ref], ['Décote', -fr.decote], ['Impôt France', fr.imp, 1]]
-    .concat(R.exc ? [['Sans le 0XX, l\'impôt France serait de', R.frSans.imp], ['Gain du 0XX', R.frSans.imp - fr.imp, 1]] : []);
+  const fRows = [['Revenus imposés en France', R.FR], ['Frais professionnels (10 %)', -fr.frais], ].concat(+f.sante6DD ? [['Case 6DD, reste à charge santé (déduit du revenu)', -f.sante6DD]] : [], +f.chargesFR ? [['Autres charges déduites', -f.chargesFR]] : [], [['Revenu net imposable', fr.rni]], [ [R.exc ? 'Impôt au barème, avec quotient 0XX' : 'Impôt au barème', fr.brut], ['Réfaction DOM', -fr.ref], ['Décote', -fr.decote], ['Impôt France', fr.imp, 1]])
+    .concat(R.gain6DD ? [['Économie grâce à la case 6DD', R.gain6DD, 1]] : [], R.exc ? [['Sans le 0XX, l\'impôt France serait de', R.frSans.imp], ['Gain du 0XX', R.frSans.imp - fr.imp, 1]] : []);
   const nRows = [['Revenus imposés en NC', R.NC], ['Déduction 10 % (plafond 800 000 F)', -n.ded / x], ['Abattement 20 % et charges', -(n.rbg - n.x) / x], ['Revenu imposable', n.x / x], ['Impôt au barème', n.brut / x], ['Réduction redistributive', -n.red / x], ['Impôt NC', n.imp, 1]];
   const tb = rows => `<table><tbody>${rows.map(([a, b, t]) => `<tr${t ? ' class="tot"' : ''}><td>${a}</td><td class="n">${eur(b)}</td></tr>`).join('')}</tbody></table>`;
   $('iDet').innerHTML = `<h3>Revenus retenus</h3><table><thead><tr><th>Revenu</th><th>Imposé en</th><th class="n">Montant</th></tr></thead><tbody>${L}</tbody></table>`
@@ -1039,7 +1042,7 @@ function calcImp() {
   $('iRecu').innerHTML = recu.map(({ a, sal, pri, imp, r }) => {
     const tot = st(sal) + st(pri), pc = x => (Math.round(x * 10) / 10).toLocaleString('fr-FR') + ' %';
     const pf = S.f.partsFR || 1, pn = S.f.partsNC || 1, rv = r.FR + r.NC;
-    const da = dedAn(a), met = impotFR(rv, { parts: pf, charges: da.chargesFR, reductions: da.reducFR });
+    const da = dedAn(a), met = impotFR(rv, { parts: pf, charges: da.chargesFR + da.sante6DD, reductions: da.reducFR });
     const taux = [
       r.FR ? [`Taux France${r.dom ? ' (avec réfaction DOM)' : ''} : ${eur(r.fr.imp)} sur ${eur(r.FR)}`, pc(r.fr.imp / r.FR * 100) + ', tranche ' + tmi(r.fr.rni / pf, P.frBareme) + ' %'] : null,
       r.NC ? [`Taux NC : ${eur(r.nc.imp)} sur ${eur(r.NC)}`, pc(r.nc.imp / r.NC * 100) + ', tranche ' + tmi(r.nc.xr / pn, P.ncBareme) + ' %'] : null,
@@ -1119,7 +1122,7 @@ function rapport() {
   const pr = S.f.primes.filter(p => +p.montant);
   if (pr.length) h += `<h3>Primes et revenus ponctuels retenus</h3><table><thead><tr><th>Libellé</th><th>Versement</th><th class="n">Net imposable</th><th>Étalement (NC)</th></tr></thead><tbody>${pr.map(p => `<tr><td>${esc(p.lib)}</td><td>${fr(p.date)}</td><td class="n">${eur(+p.montant)}</td><td>${+p.etalMois ? p.etalMois + ' mois' : '—'}</td></tr>`).join('')}</tbody></table>`;
   const ded = Object.entries(S.f.ded || {}).filter(([, v]) => Object.values(v || {}).some(x => +x));
-  if (ded.length) h += `<h3>Déductions saisies</h3><table><thead><tr><th>Année</th><th class="n">Charges NC</th><th class="n">Réduction NC</th><th class="n">Charges France</th><th class="n">Réduction France</th></tr></thead><tbody>${ded.map(([a, v]) => `<tr><td>${a}</td>${['chargesNC', 'reducNC', 'chargesFR', 'reducFR'].map(k => `<td class="n">${+v[k] ? eur(+v[k]) : '—'}</td>`).join('')}</tr>`).join('')}</tbody></table>`;
+  if (ded.length) h += `<h3>Déductions saisies</h3><table><thead><tr><th>Année</th><th class="n">Charges NC</th><th class="n">Réduction NC</th><th class="n">Santé 6DD</th><th class="n">Autres charges France</th><th class="n">Réduction France</th></tr></thead><tbody>${ded.map(([a, v]) => `<tr><td>${a}</td>${DEDK.map(k => `<td class="n">${+v[k] ? eur(+v[k]) : '—'}</td>`).join('')}</tr>`).join('')}</tbody></table>`;
   h += `<h2>${n + 2}. Sommes perçues par année</h2>${clone('iRecuTot')}${clone('iRecu')}
     <h2>${esc($('iProjT').textContent)}</h2><table><thead><tr><th>Année</th><th class="n">Impôt France</th><th class="n">Impôt NC</th><th class="n">Total</th><th class="n">Total sans étalement</th></tr></thead>${clone('iProj')}</table>
     <p class="note" style="margin-top:18px">Estimation non officielle établie avec CapOM, à vérifier sur bulletin de solde et auprès des services fiscaux.</p>`;
